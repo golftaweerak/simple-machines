@@ -19,12 +19,12 @@ import {
   drawTikzTorqueArc,
   computeExternalTangent2D
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=21';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=21';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=21';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=21';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=21';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=21';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=22';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=22';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=22';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=22';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=22';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=22';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;
@@ -372,7 +372,7 @@ function drawDiagramInclineWedge(ctx, rect, state, tp, lPal, { compact = false, 
     drawTikzStealthArrow(ctx, cx + bw * 0.5 * ux, cy + bw * 0.5 * uy, cx + (bw * 0.5 + 54) * ux, cy + (bw * 0.5 + 54) * uy, {
       color: tp.f, lineWidth: 2.3, originDot: true
     });
-    pushLabel(q, `E = ${sol.effortMoveN.toFixed(0)} N`, cx + (bw * 0.5 + 66) * ux, cy + (bw * 0.5 + 66) * uy - 6, {
+    pushLabel(q, (!sol.selfLocking && Number.isFinite(sol.effortMoveN)) ? `E = ${sol.effortMoveN.toFixed(0)} N` : 'ล็อกตัวเชิงกล', cx + (bw * 0.5 + 66) * ux, cy + (bw * 0.5 + 66) * uy - 6, {
       tp, lPal, color: tp.f, fontSize: 11, weight: '700'
     });
 
@@ -434,7 +434,7 @@ function drawDiagramInclineWedge(ctx, rect, state, tp, lPal, { compact = false, 
 
   // Driving force E
   drawTikzStealthArrow(ctx, cx, topY - 48, cx, topY - 2, { color: tp.f, lineWidth: 2.5, originDot: true });
-  pushLabel(q, `E = ${Number.isFinite(sol.effortMoveN) ? sol.effortMoveN.toFixed(0) : '∞'} N`, cx + 14, topY - 30, {
+  pushLabel(q, Number.isFinite(sol.effortMoveN) ? `E = ${sol.effortMoveN.toFixed(0)} N` : 'ล็อกตัวเชิงกล', cx + 14, topY - 30, {
     tp, lPal, color: tp.f, align: 'left', fontSize: 11, weight: '700'
   });
 

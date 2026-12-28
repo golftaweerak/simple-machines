@@ -45,7 +45,7 @@ export function solvePulley(params = {}, overrideLoadN = null, overrideOutputDis
   const mu = clampNum(params.mu ?? params.muAxle, 0, 0.45, 0);
   const pulleyMassKg = subtype === 'fixed' ? 0 : clampNum(params.pulleyMassKg, 0, 20, 0);
   const outerRadiusM = clampNum(params.outerRadiusM, 0.16, 0.60, 0.24);
-  const innerRadiusM = clampNum(params.innerRadiusM, 0.06, Math.max(0.08, outerRadiusM - 0.02), 0.18);
+  const innerRadiusM = clampNum(params.innerRadiusM, 0.06, Math.max(0.06, outerRadiusM - 0.01), Math.min(0.18, outerRadiusM - 0.01));
 
   const loadN = overrideLoadN !== null && Number.isFinite(Number(overrideLoadN))
     ? Math.max(0, Number(overrideLoadN))

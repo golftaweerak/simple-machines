@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=21';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=21';
-import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=21';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=22';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=22';
+import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=22';
 
 export function renderMode3InclineWedge(ctx, rect, state, cam, { isDark = true, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);
@@ -42,11 +42,14 @@ export function renderMode3InclineWedge(ctx, rect, state, cam, { isDark = true, 
   if (isWedge) {
     tele = isNarrow
       ? `ลิ่ม • IMA=${sol.ima.toFixed(2)} • η=${sol.efficiencyPct.toFixed(0)}%`
-      : `ลิ่มผ่าแยก  •  IMA = ${sol.ima.toFixed(2)}  •  E = ${Number.isFinite(sol.effortMoveN) ? sol.effortMoveN.toFixed(0) : '∞'} N  •  ${sol.isSelfLocking ? 'ล็อกตัวเอง' : 'เด้งกลับได้'}  •  η = ${sol.efficiencyPct.toFixed(1)}%`;
+      : `ลิ่มผ่าแยก  •  IMA = ${sol.ima.toFixed(2)}  •  E = ${Number.isFinite(sol.effortMoveN) ? sol.effortMoveN.toFixed(0) + ' N' : 'ล็อกตัวเชิงกล'}  •  ${sol.isSelfLocking ? 'ล็อกตัวเอง' : 'เด้งกลับได้'}  •  η = ${sol.efficiencyPct.toFixed(1)}%`;
   } else {
-    tele = isNarrow
-      ? `θ=${sol.thetaDeg}° • E=${sol.effortMoveN.toFixed(0)} N • η=${sol.efficiencyPct.toFixed(0)}%`
-      : `พื้นเอียง ${sol.thetaDeg}°  •  IMA = ${sol.ima.toFixed(2)}  •  E_move = ${sol.effortMoveN.toFixed(1)} N  •  ${sol.willSlideBack ? 'ปล่อยแล้วไหลกลับ' : 'ไม่ไหลกลับ'}  •  η = ${sol.efficiencyPct.toFixed(1)}%`;
+    const locked = Boolean(sol.selfLocking || !Number.isFinite(sol.effortMoveN));
+    tele = locked
+      ? (isNarrow ? `θ=${sol.thetaDeg}° • ล็อกตัวเชิงกล` : `พื้นเอียง ${sol.thetaDeg}°  •  ล็อกตัวเชิงกล (ดันไม่ขึ้นด้วยมุมแรงนี้)`)
+      : (isNarrow
+        ? `θ=${sol.thetaDeg}° • E=${sol.effortMoveN.toFixed(0)} N • η=${sol.efficiencyPct.toFixed(0)}%`
+        : `พื้นเอียง ${sol.thetaDeg}°  •  IMA = ${sol.ima.toFixed(2)}  •  E_move = ${sol.effortMoveN.toFixed(1)} N  •  ${sol.willSlideBack ? 'ปล่อยแล้วไหลกลับ' : 'ไม่ไหลกลับ'}  •  η = ${sol.efficiencyPct.toFixed(1)}%`);
   }
   drawCleanLabel(ctx, tele, rect.x + 14, rect.y + 18, rect, makeCanvasMathOpts({ isDark, align: 'left', color: tPal.ek, fontSize: isNarrow ? 10.5 : 12, weight: '600', palette: pal }));
   return { fellBack: false };

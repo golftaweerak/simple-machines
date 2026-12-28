@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="styles/main.css?v=21">
+  <link rel="stylesheet" href="styles/main.css?v=22">
 </head>
 
 <body class="pl-stage-view">
@@ -182,11 +182,14 @@
             <button type="button" class="pl-term-chip" data-term="Pitch">ระยะเกลียว p</button>
             <button type="button" class="pl-term-chip" data-term="CompoundMachine">เครื่องกลประกอบ</button>
           </div>
-          <div class="pl-seg pl-charts-param-switch" id="smChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
-            <button type="button" class="pl-seg-btn is-active" data-chart-param="lever">คาน</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="pulley">รอก</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="inclined">พื้นเอียง</button>
-            <button type="button" class="pl-seg-btn" data-chart-param="screw">สกรู</button>
+          <div class="pl-charts-param-wrap" id="smChartsParamWrap" hidden>
+            <div class="pl-field-head" style="margin-top:4px;margin-bottom:2px;"><span style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">เลือกหมวดวิเคราะห์บนกราฟ:</span></div>
+            <div class="pl-seg pl-charts-param-switch" id="smChartsParamSwitch" hidden role="group" aria-label="เลือกหัวข้อตัวแปรสำหรับกราฟ">
+              <button type="button" class="pl-seg-btn is-active" data-chart-param="lever">คาน</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="pulley">รอก</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="inclined">พื้นเอียง</button>
+              <button type="button" class="pl-seg-btn" data-chart-param="screw">สกรู</button>
+            </div>
           </div>
 
           <!-- 1. Lever & Torque -->
@@ -670,7 +673,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initSimpleMachinesApp } from './js/app.js?v=21';
+    import { initSimpleMachinesApp } from './js/app.js?v=22';
     initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="smTermPopover" role="dialog" aria-modal="false" hidden>
