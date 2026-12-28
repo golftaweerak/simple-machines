@@ -1,0 +1,20 @@
+{
+  "name": "เครื่องกลอย่างง่าย 3 มิติ — Simple Machines 3D Lab",
+  "short_name": "เครื่องกลอย่างง่าย",
+  "description": "ห้องปฏิบัติการจำลองคาน 3 อันดับ ระบบรอกเดี่ยวและรอกพวง พื้นเอียง ลิ่ม ล้อและเพลา และสกรูแม่แรง 3 มิติ พร้อม TikZ Diagram และ FBD ใช้งานได้แม้ออฟไลน์",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b19",
+  "theme_color": "#4f46e5",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

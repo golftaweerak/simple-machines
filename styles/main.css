@@ -1,0 +1,25 @@
+/* Simple Machines 3D Lab (v18) — Thin theme tokens over shared physics-lab-shell.css */
+:root {
+  --sm-lever-accent: #4f46e5;
+  --sm-pulley-accent: #0284c7;
+  --sm-wedge-accent: #d97706;
+  --sm-screw-accent: #059669;
+  --sm-sandbox-accent: #7c3aed;
+  --sm-lock-color: #10b981;
+  --sm-slip-color: #ef4444;
+}
+html.dark, html[data-color-mode="dark"] {
+  --sm-lever-accent: #a5b4fc;
+  --sm-pulley-accent: #7dd3fc;
+  --sm-wedge-accent: #fbbf24;
+  --sm-screw-accent: #6ee7b7;
+  --sm-sandbox-accent: #c4b5fd;
+}
+.sm-status-lock { color: var(--sm-lock-color); font-weight: 700; }
+.sm-status-slip { color: var(--sm-slip-color); font-weight: 700; }
+.sm-load-row, .sm-stage-card { display: grid; gap: 6px; padding: 8px; border-radius: 10px; border: 1px solid var(--gg-border, rgba(148,163,184,.25)); margin-bottom: 6px; }
+.sm-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 600; }
+@media (max-width: 1099px) {
+  nav.main-tabs.gg-main-tabs { justify-content: flex-start; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  nav.main-tabs.gg-main-tabs .tab-btn { flex: 0 0 auto; min-width: 58px; }
+}
