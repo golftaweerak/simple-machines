@@ -19,12 +19,12 @@ import {
   drawTikzTorqueArc,
   computeExternalTangent2D
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=22';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=22';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=22';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=22';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=22';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=22';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=23';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=23';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=23';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=23';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=23';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=23';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;

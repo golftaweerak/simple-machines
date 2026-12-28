@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="styles/main.css?v=22">
+  <link rel="stylesheet" href="styles/main.css?v=23">
 </head>
 
 <body class="pl-stage-view">
@@ -600,13 +600,13 @@
         </article>
         <article class="pl-chart-card">
           <h2>เปรียบเทียบ <span data-latex="\mathrm{IMA}">IMA</span> กับประสิทธิภาพ <span data-latex="\eta">η</span> ของระบบรอก</h2>
-          <div class="chart-formula" data-latex="s_E = n\,s_W,\quad \eta = \frac{W}{nE}\times 100\%">sE = n·sW, η = (W / nE)×100%</div>
+          <div class="chart-formula" data-latex="s_E = \mathrm{IMA}\cdot s_W,\quad \eta = \frac{W}{\mathrm{IMA}\cdot E}\times 100\%">s<sub>E</sub> = IMA·s<sub>W</sub>, η = (W / (IMA·E)) × 100%</div>
           <p>แสดงผลของมวลตัวรอกเคลื่อนที่และความฝืดเพลาต่อรอก 1–4 เส้น</p>
           <canvas id="smChartPulley" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>ประสิทธิภาพ <span data-latex="\eta">η</span> ของพื้นเอียง / ลิ่มตามมุมเอียง</h2>
-          <div class="chart-formula" data-latex="\eta_{\mathrm{incline}} = \frac{\sin\theta}{\sin\theta + \mu_k\cos\theta}">η = sinθ / (sinθ + μk cosθ)</div>
+          <div class="chart-formula" data-latex="\eta_{\mathrm{incline}} = \frac{\sin\theta}{\sin\theta + \mu_k\cos\theta}\;(\beta = 0^\circ)">η = sinθ / (sinθ + μ<sub>k</sub> cosθ) (กรณีดึงขนานพื้นเอียง β = 0°)</div>
           <p>ปรับสลับระหว่างมุมมองพื้นเอียงและลิ่มผ่าแยกวัตถุ</p>
           <canvas id="smChartInclineWedge" class="pl-chart-canvas"></canvas>
         </article>
@@ -673,7 +673,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initSimpleMachinesApp } from './js/app.js?v=22';
+    import { initSimpleMachinesApp } from './js/app.js?v=23';
     initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="smTermPopover" role="dialog" aria-modal="false" hidden>
