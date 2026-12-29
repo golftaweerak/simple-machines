@@ -655,7 +655,7 @@ test('Hygiene: Zero Emoji, Zero CDN, Zero Banned Acronyms, thin main.css, Night-
   assert.equal(/W_in|W_out|W_loss|phi_s/.test(html.replace(/data-latex="[^"]*"/g, '')), false, 'Zero raw underscores in visible HTML');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v26'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v27'/);
   assert.match(sw, /physics-compound\.js/);
   assert.match(sw, /mode5-sandbox\.js/);
 
@@ -701,7 +701,7 @@ test('Golden UX v19: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=26'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=27'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -1044,13 +1044,26 @@ test('Pulley system2 (n=2..6): exact sheave count, even/odd becket, strand count
       assert.equal(d.ropeSegments.filter((s) => s.role === 'effort').length, 1, `2D n=${n} effort strand`);
       assert.equal(d.becket.block, isEven ? 'upper' : 'lower', `2D n=${n} becket block`);
 
-      // Zero overlapping circles in 2D
+      // 1:1 identity between 3D rig and 2D Diagram (unified Stepped Tandem Block)
+      assert.equal(d.pulleys, rig.pulleys, `system2 n=${n} diagram2D.pulleys must reference 3D rig.pulleys`);
+      assert.equal(d.ropeSegments, rig.ropeSegments, `system2 n=${n} diagram2D.ropeSegments must reference 3D rig.ropeSegments`);
+      assert.equal(d.wraps, rig.wraps, `system2 n=${n} diagram2D.wraps must reference 3D rig.wraps`);
+      assert.equal(d.becket, rig.becket, `system2 n=${n} diagram2D.becket must reference 3D rig.becket`);
+      assert.equal(d.effortHandle, rig.effortHandle, `system2 n=${n} diagram2D.effortHandle must reference 3D rig.effortHandle`);
+      for (const p of rig.pulleys) {
+        assert.equal(p.z, 0, `system2 n=${n} pulley ${p.id} must lie on z=0 tandem plane`);
+      }
+
+      // Bench floor clearance (brass mass stack stays strictly above bench floor)
+      assert.ok(rig.loadCenter.y - 0.14 >= rig.floorY + 0.12, `system2 n=${n} p=${prog} load mass too close to floor: ${(rig.loadCenter.y - 0.14).toFixed(3)} vs floor ${rig.floorY}`);
+
+      // Flange clearance between adjacent sheaves (dist >= r1 + r2 + 0.03)
       for (let a = 0; a < d.pulleys.length; a += 1) {
         for (let b = a + 1; b < d.pulleys.length; b += 1) {
           const p1 = d.pulleys[a];
           const p2 = d.pulleys[b];
           const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-          assert.ok(dist >= p1.r + p2.r - 1e-4, `2D n=${n} p=${prog} overlapping sheaves ${p1.id}/${p2.id}: dist=${dist.toFixed(4)}`);
+          assert.ok(dist >= p1.r + p2.r + 0.03 - 1e-4, `n=${n} p=${prog} flange gap too small ${p1.id}/${p2.id}: dist=${dist.toFixed(4)} vs min ${(p1.r + p2.r + 0.03).toFixed(4)}`);
         }
       }
 

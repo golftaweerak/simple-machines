@@ -491,6 +491,7 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
   }
 
   // System 2: Block & Tackle (IMA = n, n = 2..6)
+  // UNIFIED 1:1 Stepped Tandem Block geometry shared identically by 3D & 2D Diagram.
   // Exact sheave counts: upper = ceil(n/2), lower = floor(n/2), total = n.
   // Even n: becket anchored under UPPER block. Odd n: becket anchored atop LOWER block.
   const n = Math.round(clampNum(sol.count, 2, 6, 4));
@@ -498,174 +499,69 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
   const lowerCount = Math.floor(n / 2);
   const isEven = (n % 2 === 0);
 
-  // ---- 3D Coaxial Multi-Sheave Block Geometry ----
-  const r = 0.24;
-  const sheaveWidth = 0.105;
-  const dz = 0.155;
-  const topY = 1.54;
-  const botY = 0.02 + rise * 0.68;
+  const spec = {
+    2: { rMin: 0.18, dr: 0.10, pad: 0.055, topClear: 0.18, gap0: 1.05, lift: 0.56 },
+    3: { rMin: 0.145, dr: 0.070, pad: 0.055, topClear: 0.17, gap0: 0.90, lift: 0.46 },
+    4: { rMin: 0.130, dr: 0.055, pad: 0.050, topClear: 0.16, gap0: 0.74, lift: 0.38 },
+    5: { rMin: 0.105, dr: 0.044, pad: 0.044, topClear: 0.15, gap0: 0.56, lift: 0.30 },
+    6: { rMin: 0.086, dr: 0.034, pad: 0.036, topClear: 0.14, gap0: 0.46, lift: 0.22 }
+  }[n] || { rMin: 0.130, dr: 0.055, pad: 0.050, topClear: 0.16, gap0: 0.74, lift: 0.38 };
 
   const U = [];
-  for (let k = 0; k < upperCount; k += 1) {
-    U.push({
-      id: `u${k}`,
-      x: 0,
-      y: topY,
-      r,
-      isFixed: true,
-      block: 'upper',
-      z: (k - (upperCount - 1) * 0.5) * dz
-    });
-  }
   const L = [];
-  for (let j = 0; j < lowerCount; j += 1) {
-    L.push({
-      id: `l${j}`,
-      x: 0,
-      y: botY,
-      r,
-      isFixed: false,
-      block: 'lower',
-      z: (j - (lowerCount - 1) * 0.5) * dz
-    });
-  }
-  const pulleys3D = [...U, ...L];
-
-  const becket = isEven
-    ? { block: 'upper', x: 0, y: topY - r - 0.08, z: L[0].z }
-    : { block: 'lower', x: 0, y: botY + r + 0.08, z: L[0].z };
-
-  const ropeSegments = [];
-  const wraps = [];
-  const effY = Math.max(floorY + 0.42, 0.88 - pullTravel * 0.55);
-
-  if (isEven) {
-    const m = lowerCount;
-    const t0 = computePointToCircleTangentWorld(becket, L[0], 1);
-    ropeSegments.push({
-      x1: becket.x, y1: becket.y, z1: becket.z,
-      x2: t0.x, y2: t0.y, z2: L[0].z,
-      z: L[0].z, role: 'load'
-    });
-    for (let j = 0; j < m; j += 1) {
-      const aInL = j === 0 ? t0.angle : 0;
-      const wL = normLowerWrap(aInL, -Math.PI);
-      wraps.push({ cx: L[j].x, cy: L[j].y, r: L[j].r, aStart: wL.aStart, aEnd: wL.aEnd, z: L[j].z, block: 'lower', sheaveId: L[j].id });
-
-      ropeSegments.push({
-        x1: -r, y1: botY, z1: L[j].z,
-        x2: -r, y2: topY, z2: U[j].z,
-        z: (L[j].z + U[j].z) * 0.5, role: 'load'
-      });
-
-      const wU = normUpperWrap(Math.PI, 0);
-      wraps.push({ cx: U[j].x, cy: U[j].y, r: U[j].r, aStart: wU.aStart, aEnd: wU.aEnd, z: U[j].z, block: 'upper', sheaveId: U[j].id });
-
-      if (j < m - 1) {
-        ropeSegments.push({
-          x1: r, y1: topY, z1: U[j].z,
-          x2: r, y2: botY, z2: L[j + 1].z,
-          z: (U[j].z + L[j + 1].z) * 0.5, role: 'load'
-        });
-      }
-    }
-  } else {
-    const m = lowerCount;
-    const t0 = computePointToCircleTangentWorld(becket, U[0], -1);
-    ropeSegments.push({
-      x1: becket.x, y1: becket.y, z1: becket.z,
-      x2: t0.x, y2: t0.y, z2: U[0].z,
-      z: (becket.z + U[0].z) * 0.5, role: 'load'
-    });
-    const wU0 = normUpperWrap(t0.angle, 0);
-    wraps.push({ cx: U[0].x, cy: U[0].y, r: U[0].r, aStart: wU0.aStart, aEnd: wU0.aEnd, z: U[0].z, block: 'upper', sheaveId: U[0].id });
-
-    for (let j = 0; j < m; j += 1) {
-      ropeSegments.push({
-        x1: r, y1: topY, z1: U[j].z,
-        x2: r, y2: botY, z2: L[j].z,
-        z: (U[j].z + L[j].z) * 0.5, role: 'load'
-      });
-
-      const wL = normLowerWrap(0, -Math.PI);
-      wraps.push({ cx: L[j].x, cy: L[j].y, r: L[j].r, aStart: wL.aStart, aEnd: wL.aEnd, z: L[j].z, block: 'lower', sheaveId: L[j].id });
-
-      ropeSegments.push({
-        x1: -r, y1: botY, z1: L[j].z,
-        x2: -r, y2: topY, z2: U[j + 1].z,
-        z: (L[j].z + U[j + 1].z) * 0.5, role: 'load'
-      });
-
-      const wU = normUpperWrap(Math.PI, 0);
-      wraps.push({ cx: U[j + 1].x, cy: U[j + 1].y, r: U[j + 1].r, aStart: wU.aStart, aEnd: wU.aEnd, z: U[j + 1].z, block: 'upper', sheaveId: U[j + 1].id });
-    }
-  }
-
-  const lastU = U[upperCount - 1];
-  ropeSegments.push({
-    x1: lastU.x + lastU.r, y1: topY, z1: lastU.z,
-    x2: lastU.x + lastU.r, y2: effY, z2: lastU.z,
-    z: lastU.z, role: 'effort'
-  });
-
-  // ---- 2D Textbook Stepped Tandem Block Geometry (ZERO overlap, exact tangents) ----
-  const radSpec = {
-    2: { rMin: 0.16, dr: 0.09 },
-    3: { rMin: 0.135, dr: 0.065 },
-    4: { rMin: 0.125, dr: 0.055 },
-    5: { rMin: 0.11, dr: 0.048 },
-    6: { rMin: 0.105, dr: 0.044 }
-  }[n] || { rMin: 0.125, dr: 0.055 };
-
-  const pad2d = 0.04;
-  const U2 = [];
-  const L2 = [];
   for (let s = 0; s < n; s += 1) {
-    const sr = radSpec.rMin + s * radSpec.dr;
+    const sr = spec.rMin + s * spec.dr;
     const isUpperStep = isEven ? (s % 2 === 1) : (s % 2 === 0);
     if (isUpperStep) {
-      U2.push({ id: `u${U2.length}`, x: 0, y: 0, r: sr, isFixed: true, block: 'upper', step: s, z: 0 });
+      U.push({ id: `u${U.length}`, x: 0, y: 0, r: sr, isFixed: true, block: 'upper', step: s, z: 0 });
     } else {
-      L2.push({ id: `l${L2.length}`, x: 0, y: 0, r: sr, isFixed: false, block: 'lower', step: s, z: 0 });
+      L.push({ id: `l${L.length}`, x: 0, y: 0, r: sr, isFixed: false, block: 'lower', step: s, z: 0 });
     }
   }
-  // Upper block stacked top (largest) -> bottom (smallest)
-  U2[U2.length - 1].y = ceilY - 0.18 - U2[U2.length - 1].r;
-  for (let k = U2.length - 2; k >= 0; k -= 1) {
-    U2[k].y = U2[k + 1].y - (U2[k + 1].r + U2[k].r + pad2d);
-  }
-  const upperBotY2 = U2[0].y - U2[0].r;
 
-  // Travel gap between blocks (strictly >= 0.34 at progress = 1)
-  const gap2 = 0.62 - p * 0.28;
-  // Lower block stacked top (smallest) -> bottom (largest)
-  L2[0].y = upperBotY2 - gap2 - L2[0].r;
-  for (let j = 1; j < L2.length; j += 1) {
-    L2[j].y = L2[j - 1].y - (L2[j - 1].r + L2[j].r + pad2d);
+  // Stack upper block top (largest) -> bottom (smallest)
+  U[U.length - 1].y = ceilY - spec.topClear - U[U.length - 1].r;
+  for (let k = U.length - 2; k >= 0; k -= 1) {
+    U[k].y = U[k + 1].y - (U[k + 1].r + U[k].r + spec.pad);
   }
-  const lowerBotY2 = L2[L2.length - 1].y - L2[L2.length - 1].r;
+  const upperTopY = U[U.length - 1].y + U[U.length - 1].r;
+  const upperBotY = U[0].y - U[0].r;
 
-  // Traversal order S2[0 .. n-1] strictly increasing radius
-  const S2 = [];
+  // Travel gap between blocks (strictly >= 0.24 at progress = 1)
+  const gap = spec.gap0 - p * spec.lift;
+  // Stack lower block top (smallest) -> bottom (largest)
+  L[0].y = upperBotY - gap - L[0].r;
+  for (let j = 1; j < L.length; j += 1) {
+    L[j].y = L[j - 1].y - (L[j - 1].r + L[j].r + spec.pad);
+  }
+  const lowerTopY = L[0].y + L[0].r;
+  const lowerBotY = L[L.length - 1].y - L[L.length - 1].r;
+
+  // Traversal order S[0 .. n-1] strictly increasing radius
+  const S = [];
   for (let s = 0; s < n; s += 1) {
     const isUpperStep = isEven ? (s % 2 === 1) : (s % 2 === 0);
     const idx = Math.floor(s / 2);
-    S2.push(isUpperStep ? U2[idx] : L2[idx]);
+    S.push(isUpperStep ? U[idx] : L[idx]);
   }
 
-  const becket2 = isEven
-    ? { block: 'upper', x: 0, y: upperBotY2 - 0.065 }
-    : { block: 'lower', x: 0, y: L2[0].y + L2[0].r + 0.065 };
+  const becket = isEven
+    ? { block: 'upper', x: 0, y: upperBotY - 0.065, z: 0 }
+    : { block: 'lower', x: 0, y: lowerTopY + 0.065, z: 0 };
 
-  const rope2 = [];
-  const wraps2 = [];
-  const firstT2 = computePointToCircleTangentWorld(becket2, S2[0], isEven ? 1 : -1);
-  rope2.push({ x1: becket2.x, y1: becket2.y, x2: firstT2.x, y2: firstT2.y, role: 'load' });
+  const ropeSegments = [];
+  const wraps = [];
+  const firstT = computePointToCircleTangentWorld(becket, S[0], isEven ? 1 : -1);
+  ropeSegments.push({
+    x1: becket.x, y1: becket.y, z1: 0,
+    x2: firstT.x, y2: firstT.y, z2: 0,
+    z: 0, role: 'load'
+  });
 
-  let prevInAngle = firstT2.angle;
+  let prevInAngle = firstT.angle;
   for (let k = 1; k < n; k += 1) {
-    const prevS = S2[k - 1];
-    const currS = S2[k];
+    const prevS = S[k - 1];
+    const currS = S[k];
     const wantSide = (prevS.block === 'lower' && currS.block === 'upper') ? -1 : 1;
     const tan = pickSideExternalTangent(prevS, currS, wantSide);
     const aOutPrev = Math.atan2(tan.p1.y - prevS.y, tan.p1.x - prevS.x);
@@ -673,54 +569,74 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
     const w = prevS.block === 'upper'
       ? normUpperWrap(prevInAngle, aOutPrev)
       : normLowerWrap(prevInAngle, aOutPrev);
-    wraps2.push({ cx: prevS.x, cy: prevS.y, r: prevS.r, aStart: w.aStart, aEnd: w.aEnd, block: prevS.block, sheaveId: prevS.id });
-    rope2.push({ x1: tan.p1.x, y1: tan.p1.y, x2: tan.p2.x, y2: tan.p2.y, role: 'load' });
+    wraps.push({ cx: prevS.x, cy: prevS.y, r: prevS.r, aStart: w.aStart, aEnd: w.aEnd, z: 0, block: prevS.block, sheaveId: prevS.id });
+    ropeSegments.push({
+      x1: tan.p1.x, y1: tan.p1.y, z1: 0,
+      x2: tan.p2.x, y2: tan.p2.y, z2: 0,
+      z: 0, role: 'load'
+    });
     prevInAngle = aInCurr;
   }
 
-  const lastU2 = S2[n - 1];
-  const wLast2 = normUpperWrap(prevInAngle, 0);
-  wraps2.push({ cx: lastU2.x, cy: lastU2.y, r: lastU2.r, aStart: wLast2.aStart, aEnd: wLast2.aEnd, block: 'upper', sheaveId: lastU2.id });
+  const lastU = S[n - 1];
+  const wLast = normUpperWrap(prevInAngle, 0);
+  wraps.push({ cx: lastU.x, cy: lastU.y, r: lastU.r, aStart: wLast.aStart, aEnd: wLast.aEnd, z: 0, block: 'upper', sheaveId: lastU.id });
 
-  const effY2d = Math.max(lowerBotY2 + 0.05, upperBotY2 - 0.35 - p * 0.32);
-  rope2.push({ x1: lastU2.x + lastU2.r, y1: lastU2.y, x2: lastU2.x + lastU2.r, y2: effY2d, role: 'effort' });
+  const effY = Math.max(lowerBotY + 0.04, upperBotY - 0.30 - p * Math.min(0.45, spec.lift * 1.15));
+  ropeSegments.push({
+    x1: lastU.x + lastU.r, y1: lastU.y, z1: 0,
+    x2: lastU.x + lastU.r, y2: effY, z2: 0,
+    z: 0, role: 'effort'
+  });
+
+  const pulleys = [...U, ...L];
+  const upperStrap = { x: 0, yTop: ceilY, yBot: isEven ? becket.y : U[0].y };
+  const lowerStrap = { x: 0, yTop: isEven ? L[0].y : becket.y, yBot: lowerBotY - 0.13 };
+  const loadAnchor = { x: 0, y: lowerBotY - 0.13, z: 0 };
+  const loadCenter = { x: 0, y: lowerBotY - 0.35, z: 0 };
+  const effortHandle = { x: lastU.r, y: effY, z: 0 };
+  const effortDir = { x: 0, y: -1, z: 0 };
+  const rotationAngle = -rise / Math.max(0.1, lastU.r);
 
   const diagram2D = {
     ceilY,
     floorY,
-    pulleys: [...U2, ...L2],
-    ropeSegments: rope2,
-    wraps: wraps2,
-    becket: becket2,
-    upperStrap: { x: 0, yTop: ceilY, yBot: isEven ? becket2.y : U2[0].y },
-    lowerStrap: { x: 0, yTop: isEven ? L2[0].y : becket2.y, yBot: lowerBotY2 - 0.16 },
-    loadAnchor: { x: 0, y: lowerBotY2 - 0.16 },
-    loadCenter: { x: 0, y: lowerBotY2 - 0.38 },
-    effortHandle: { x: lastU2.x + lastU2.r, y: effY2d },
-    effortDir: { x: 0, y: -1 },
-    rotationAngle: -rise / Math.max(0.1, lastU2.r)
+    pulleys,
+    ropeSegments,
+    wraps,
+    becket,
+    upperStrap,
+    lowerStrap,
+    loadAnchor,
+    loadCenter,
+    effortHandle,
+    effortDir,
+    rotationAngle
   };
 
   return {
     sol, ceilY, floorY, gantryObstacles,
-    pulleys: pulleys3D,
+    pulleys,
     upperCount,
     lowerCount,
     becket,
+    upperStrap,
+    lowerStrap,
     blocks: {
-      sheaveWidth,
-      upper: { side: 'top', y: topY, r, sheaves: U, hasBecket: isEven },
-      lower: { side: 'bottom', y: botY, r, sheaves: L, hasBecket: !isEven },
+      layout: 'tandem',
+      sheaveWidth: 0.088,
+      upper: { side: 'top', sheaves: U, hasBecket: isEven, topY: upperTopY, botY: upperBotY },
+      lower: { side: 'bottom', sheaves: L, hasBecket: !isEven, topY: lowerTopY, botY: lowerBotY },
       becket
     },
     ropeSegments,
     wraps,
-    loadAnchor: { x: 0, y: botY - r - 0.16, z: 0 },
-    loadCenter: { x: 0, y: botY - r - 0.44, z: 0 },
-    effortHandle: { x: lastU.x + lastU.r, y: effY, z: lastU.z },
-    effortDir: { x: 0, y: -1, z: 0 },
-    rotationAngle: -rise / r,
-    anchorsToBeam: [{ x: 0, y1: ceilY, y2: topY + r + 0.16, z: 0 }],
+    loadAnchor,
+    loadCenter,
+    effortHandle,
+    effortDir,
+    rotationAngle,
+    anchorsToBeam: [{ x: 0, y1: ceilY, y2: upperTopY + 0.10, z: 0 }],
     diagram2D
   };
 }
