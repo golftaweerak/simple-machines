@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer
 } from '../../share/realworld/physics-lab-core.js?v=10';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=25';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=26';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -46,12 +46,131 @@ const scenes = {
 };
 
 function placeCylinderBetween(mesh, p1, p2, z = 0) {
+  const z1 = p1.z ?? z;
+  const z2 = p2.z ?? z;
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
-  const len = Math.max(0.02, Math.hypot(dx, dy));
+  const dz = z2 - z1;
+  const len = Math.max(0.01, Math.hypot(dx, dy, dz));
   mesh.scale.set(1, len, 1);
-  mesh.rotation.set(0, 0, Math.atan2(dy, dx) - Math.PI * 0.5);
-  mesh.position.set((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, z);
+  if (Math.abs(dz) < 1e-6) {
+    mesh.rotation.set(0, 0, Math.atan2(dy, dx) - Math.PI * 0.5);
+  } else {
+    const dir = new THREE.Vector3(dx / len, dy / len, dz / len);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  }
+  mesh.position.set((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, (z1 + z2) * 0.5);
+}
+
+/**
+ * Unified coaxial 3D multi-sheave Block & Tackle housing.
+ * Places N brass sheaves at exact Z offsets with ONE shared axle and twin OUTER
+ * steel cheek plates only — zero internal plates, so ropes never clip housing!
+ */
+function createMultiSheaveBlock3D({
+  sheaves = [],
+  sheaveWidth = 0.105,
+  bracketSide = 'top',
+  hasHook = true,
+  becket = null,
+  rotationAngle = 0,
+  brassMat,
+  steelMat
+}) {
+  const group = new THREE.Group();
+  if (!sheaves.length) return group;
+
+  const r = sheaves[0].r;
+  const blockY = sheaves[0].y;
+  const spinDir = bracketSide === 'top' ? 1 : -1;
+  const halfW = sheaveWidth * 0.5;
+  const flangeR = r + 0.024;
+  const innerR = Math.max(0.04, r - 0.014);
+
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  for (const sh of sheaves) {
+    const sz = sh.z || 0;
+    if (sz < zMin) zMin = sz;
+    if (sz > zMax) zMax = sz;
+
+    const sheaveGroup = new THREE.Group();
+    sheaveGroup.position.set(sh.x || 0, sh.y, sz);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(innerR, innerR, sheaveWidth, 28), brassMat);
+    core.rotation.x = Math.PI / 2;
+    core.castShadow = true;
+
+    const flGeo = new THREE.CylinderGeometry(flangeR, flangeR, 0.016, 28);
+    const flL = new THREE.Mesh(flGeo, brassMat);
+    flL.rotation.x = Math.PI / 2;
+    flL.position.z = -halfW;
+    const flR = flL.clone();
+    flR.position.z = halfW;
+
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(innerR * 1.62, 0.024, sheaveWidth + 0.032), steelMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, sheaveWidth + 0.038, 14), steelMat);
+    hub.rotation.x = Math.PI / 2;
+
+    sheaveGroup.add(core, flL, flR, spoke, hub);
+    sheaveGroup.rotation.z = rotationAngle * spinDir;
+    group.add(sheaveGroup);
+  }
+
+  const cheekThickness = 0.024;
+  const zOuterNeg = zMin - halfW - 0.028;
+  const zOuterPos = zMax + halfW + 0.028;
+  const spanZ = zOuterPos - zOuterNeg;
+  const midZ = (zOuterNeg + zOuterPos) * 0.5;
+  const cheekClear = r + 0.095;
+  const hookOffset = cheekClear + 0.068;
+
+  // Shared horizontal through-axle spanning all sheaves
+  const axleLen = spanZ + cheekThickness + 0.04;
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, axleLen, 14), steelMat);
+  axle.rotation.x = Math.PI / 2;
+  axle.position.set(0, blockY, midZ);
+  group.add(axle);
+
+  // Outer U-bracket cheek plates on bracketSide only
+  const sign = bracketSide === 'top' ? 1 : -1;
+  const strapH = cheekClear + 0.03;
+  const strapGeo = new THREE.BoxGeometry(0.09, strapH, cheekThickness);
+  const strapL = new THREE.Mesh(strapGeo, steelMat);
+  strapL.position.set(0, blockY + sign * (strapH * 0.5 - 0.015), zOuterNeg);
+  strapL.castShadow = true;
+  const strapR = strapL.clone();
+  strapR.position.z = zOuterPos;
+
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.038, spanZ + cheekThickness), steelMat);
+  cross.position.set(0, blockY + sign * cheekClear, midZ);
+  cross.castShadow = true;
+  group.add(strapL, strapR, cross);
+
+  if (hasHook) {
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.015, 10, 18), steelMat);
+    eye.position.set(0, blockY + sign * hookOffset, 0);
+    eye.castShadow = true;
+    group.add(eye);
+  }
+
+  // Optional Becket anchor straps strictly outside all sheaves on opposite side of block
+  if (becket) {
+    const bSign = -sign;
+    const bDist = Math.abs(becket.y - blockY);
+    const bStrapGeo = new THREE.BoxGeometry(0.048, bDist + 0.02, 0.020);
+    const bStrapL = new THREE.Mesh(bStrapGeo, steelMat);
+    bStrapL.position.set(0, blockY + bSign * (bDist * 0.5), zOuterNeg);
+    const bStrapR = bStrapL.clone();
+    bStrapR.position.z = zOuterPos;
+    const bPin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, spanZ + cheekThickness + 0.02, 12), steelMat);
+    bPin.rotation.x = Math.PI / 2;
+    bPin.position.set(0, becket.y, midZ);
+    const bEye = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.010, 8, 16), steelMat);
+    bEye.position.set(0, becket.y, becket.z || 0);
+    group.add(bStrapL, bStrapR, bPin, bEye);
+  }
+
+  return group;
 }
 
 // =========================================================================
@@ -250,33 +369,67 @@ export function renderPulleyLab3D(ctx, rect, rig, state, cam, isDark = true) {
     ch.traverse?.((o) => { if (o.geometry) o.geometry.dispose(); });
   }
 
-  for (const p of rig.pulleys) {
-    const blk = createGroovedPulleyBlock3D(renderer, {
-      radius: p.r, width: 0.13, bracketSide: p.isFixed ? 'top' : 'bottom', hasHook: true, brassMat: s.brassMat, steelMat: s.darkSteel
+  if (rig.blocks) {
+    const upperGrp = createMultiSheaveBlock3D({
+      sheaves: rig.blocks.upper.sheaves,
+      sheaveWidth: rig.blocks.sheaveWidth,
+      bracketSide: 'top',
+      hasHook: true,
+      becket: rig.blocks.upper.hasBecket ? rig.blocks.becket : null,
+      rotationAngle: rig.rotationAngle,
+      brassMat: s.brassMat,
+      steelMat: s.darkSteel
     });
-    blk.group.position.set(p.x, p.y, p.z || 0);
-    blk.sheaveGroup.rotation.z = rig.rotationAngle * (p.isFixed ? 1 : -1);
-    s.rigGroup.add(blk.group);
+    const lowerGrp = createMultiSheaveBlock3D({
+      sheaves: rig.blocks.lower.sheaves,
+      sheaveWidth: rig.blocks.sheaveWidth,
+      bracketSide: 'bottom',
+      hasHook: true,
+      becket: rig.blocks.lower.hasBecket ? rig.blocks.becket : null,
+      rotationAngle: rig.rotationAngle,
+      brassMat: s.brassMat,
+      steelMat: s.darkSteel
+    });
+    s.rigGroup.add(upperGrp, lowerGrp);
+  } else {
+    for (const p of rig.pulleys) {
+      const blk = createGroovedPulleyBlock3D(renderer, {
+        radius: p.r, width: 0.13, bracketSide: p.isFixed ? 'top' : 'bottom', hasHook: true, brassMat: s.brassMat, steelMat: s.darkSteel
+      });
+      blk.group.position.set(p.x, p.y, p.z || 0);
+      blk.sheaveGroup.rotation.z = rig.rotationAngle * (p.isFixed ? 1 : -1);
+      s.rigGroup.add(blk.group);
+    }
+  }
+  if (rig.loadBar) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10), s.darkSteel);
+    placeCylinderBetween(bar, { x: rig.loadBar.x1, y: rig.loadBar.y, z: rig.loadBar.z || 0 }, { x: rig.loadBar.x2, y: rig.loadBar.y, z: rig.loadBar.z || 0 }, 0);
+    s.rigGroup.add(bar);
   }
   for (const a of rig.anchorsToBeam) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10), s.darkSteel);
-    placeCylinderBetween(rod, { x: a.x, y: a.y1 }, { x: a.x, y: a.y2 }, a.z || 0);
+    placeCylinderBetween(rod, { x: a.x, y: a.y1, z: a.z || 0 }, { x: a.x, y: a.y2, z: a.z || 0 }, a.z || 0);
     s.rigGroup.add(rod);
   }
   for (const seg of rig.ropeSegments) {
-    const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 1, 10), s.ropeMat);
-    placeCylinderBetween(rMesh, { x: seg.x1, y: seg.y1 }, { x: seg.x2, y: seg.y2 }, seg.z || 0);
+    const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 1, 10), s.ropeMat);
+    placeCylinderBetween(
+      rMesh,
+      { x: seg.x1, y: seg.y1, z: seg.z1 ?? seg.z ?? 0 },
+      { x: seg.x2, y: seg.y2, z: seg.z2 ?? seg.z ?? 0 },
+      seg.z || 0
+    );
     s.rigGroup.add(rMesh);
   }
   for (const w of rig.wraps) {
-    s.rigGroup.add(new THREE.Mesh(createCableWrapArcGeometry(w.cx, w.cy, w.r, w.aStart, w.aEnd, 0.020, w.z || 0, 20), s.ropeMat));
+    s.rigGroup.add(new THREE.Mesh(createCableWrapArcGeometry(w.cx, w.cy, w.r, w.aStart, w.aEnd, 0.017, w.z || 0, 20), s.ropeMat));
   }
 
   const lc = rig.loadCenter;
   const la = rig.loadAnchor;
   s.loadMass.position.set(lc.x, lc.y - 0.14, lc.z || 0);
   const link = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), s.darkSteel);
-  placeCylinderBetween(link, { x: la.x, y: la.y }, { x: lc.x, y: lc.y + 0.16 }, lc.z || 0);
+  placeCylinderBetween(link, { x: la.x, y: la.y, z: la.z || 0 }, { x: lc.x, y: lc.y + 0.16, z: lc.z || 0 }, lc.z || 0);
   s.rigGroup.add(link);
   s.effortHandle.position.set(rig.effortHandle.x, rig.effortHandle.y, rig.effortHandle.z || 0);
 
@@ -291,20 +444,43 @@ export function renderPulleyLab3D(ctx, rect, rig, state, cam, isDark = true) {
   const anchors = {};
 
   if (layers.showForceVec !== false) {
-    const eDir = sol.pullDir === 'up' ? [0, 1, 0] : [0, -1, 0];
-    const eVec = projectVec3D(s.camera, rect, [rig.effortHandle.x, rig.effortHandle.y, (rig.effortHandle.z || 0) + 0.18], eDir, 0.78, { kind: 'f', originDot: true, lineWidth: 2.3 });
+    const eDir = rig.effortDir
+      ? [rig.effortDir.x, rig.effortDir.y, rig.effortDir.z || 0]
+      : (sol.pullDir === 'up' ? [0, 1, 0] : [0, -1, 0]);
+    const eVec = projectVec3D(
+      s.camera,
+      rect,
+      [rig.effortHandle.x, rig.effortHandle.y, rig.effortHandle.z || 0],
+      eDir,
+      0.78,
+      { kind: 'f', originDot: true, lineWidth: 2.3 }
+    );
     if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 + 14, sy: eVec.sy1, kind: 'f' }); }
   }
   if (state.showFBD) {
-    const wVec = projectVec3D(s.camera, rect, [lc.x, lc.y - 0.04, 0.34], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.2 });
+    const wVec = projectVec3D(s.camera, rect, [lc.x, lc.y - 0.04, (lc.z || 0) + 0.32], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.2 });
     if (wVec) { vectors.push(wVec); fbdLabels.push({ text: `W = ${sol.loadN.toFixed(0)} N`, sx: wVec.sx1 - 20, sy: wVec.sy1 + 6, kind: 'mg' }); }
     if (sol.subtype !== 'fixed') {
-      const nShow = Math.min(sol.strandCount, 4);
-      const tY = rig.pulleys.find((p) => !p.isFixed)?.y ?? 0.2;
-      for (let k = 0; k < nShow; k += 1) {
-        const ox = -0.24 + (nShow > 1 ? (k / (nShow - 1)) * 0.48 : 0);
-        const tVec = projectVec3D(s.camera, rect, [ox, tY + 0.22, 0.26], [0, 1, 0], 0.58, { kind: 'n', originDot: true, lineWidth: 1.9 });
-        if (tVec) { vectors.push(tVec); if (k === 0) fbdLabels.push({ text: 'T', sx: tVec.sx1 - 18, sy: tVec.sy1 - 6, kind: 'n' }); }
+      if (rig.blocks) {
+        const loadSegs = rig.ropeSegments.filter((seg) => seg.role === 'load');
+        loadSegs.forEach((seg, idx) => {
+          const mx = (seg.x1 + seg.x2) * 0.5;
+          const my = (seg.y1 + seg.y2) * 0.5 - 0.24;
+          const mz = ((seg.z1 ?? seg.z ?? 0) + (seg.z2 ?? seg.z ?? 0)) * 0.5;
+          const tVec = projectVec3D(s.camera, rect, [mx, my, mz], [0, 1, 0], 0.52, { kind: 'n', originDot: true, lineWidth: 1.9 });
+          if (tVec) {
+            vectors.push(tVec);
+            if (idx === 0) fbdLabels.push({ text: 'T', sx: tVec.sx1 - 14, sy: tVec.sy1 - 6, kind: 'n' });
+          }
+        });
+      } else {
+        const nShow = Math.min(sol.strandCount, 4);
+        const tY = rig.pulleys.find((p) => !p.isFixed)?.y ?? 0.2;
+        for (let k = 0; k < nShow; k += 1) {
+          const ox = -0.24 + (nShow > 1 ? (k / (nShow - 1)) * 0.48 : 0);
+          const tVec = projectVec3D(s.camera, rect, [ox, tY + 0.22, 0.26], [0, 1, 0], 0.58, { kind: 'n', originDot: true, lineWidth: 1.9 });
+          if (tVec) { vectors.push(tVec); if (k === 0) fbdLabels.push({ text: 'T', sx: tVec.sx1 - 18, sy: tVec.sy1 - 6, kind: 'n' }); }
+        }
       }
     }
   }

@@ -655,7 +655,7 @@ test('Hygiene: Zero Emoji, Zero CDN, Zero Banned Acronyms, thin main.css, Night-
   assert.equal(/W_in|W_out|W_loss|phi_s/.test(html.replace(/data-latex="[^"]*"/g, '')), false, 'Zero raw underscores in visible HTML');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v25'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v26'/);
   assert.match(sw, /physics-compound\.js/);
   assert.match(sw, /mode5-sandbox\.js/);
 
@@ -701,7 +701,7 @@ test('Golden UX v19: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=25'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=26'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -958,4 +958,159 @@ test('Invariant Guard: Lever 3D fulcrum label dynamically avoids reaction arrow 
 
   const m1Src = fs.readFileSync(path.join(ROOT, 'js', 'render', 'mode1-lever.js'), 'utf8');
   assert.ok(m1Src.includes('fOffX = isRightEdge ? -20 : 20'), 'mode1-lever.js must offset F label laterally clear of R shaft when FBD is active');
+});
+
+// =========================================================================
+// 11. Pulley Block & Tackle (system2) Exact Count, Becket & Tangent Geometry
+// =========================================================================
+function pointToSegDist2D(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-12) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+test('Pulley system2 (n=2..6): exact sheave count, even/odd becket, strand count & wrap continuity (3D + 2D)', () => {
+  for (const n of [2, 3, 4, 5, 6]) {
+    const expUpper = Math.ceil(n / 2);
+    const expLower = Math.floor(n / 2);
+    const isEven = n % 2 === 0;
+
+    for (const prog of [0, 0.3, 0.7, 1.0]) {
+      const rig = computePulleyRigGeometry({ subtype: 'system2', count: n, loadMassKg: 40, pulleyMassKg: 2, mu: 0.05, g: 10 }, prog);
+      // 3D counts & metadata
+      assert.equal(rig.upperCount, expUpper, `3D n=${n} p=${prog} upperCount`);
+      assert.equal(rig.lowerCount, expLower, `3D n=${n} p=${prog} lowerCount`);
+      assert.equal(rig.pulleys.length, n, `3D n=${n} p=${prog} total pulleys`);
+      assert.equal(rig.pulleys.filter((p) => p.isFixed).length, expUpper);
+      assert.equal(rig.pulleys.filter((p) => !p.isFixed).length, expLower);
+      assert.equal(rig.wraps.length, n, `3D n=${n} p=${prog} wraps`);
+      assert.equal(rig.ropeSegments.filter((s) => s.role === 'load').length, n, `3D n=${n} p=${prog} load strands`);
+      assert.equal(rig.ropeSegments.filter((s) => s.role === 'effort').length, 1, `3D n=${n} p=${prog} effort strand`);
+
+      // Becket rule
+      assert.equal(rig.becket.block, isEven ? 'upper' : 'lower', `3D n=${n} becket block`);
+      const upperP = rig.pulleys.filter((p) => p.isFixed);
+      const lowerP = rig.pulleys.filter((p) => !p.isFixed);
+      if (isEven) {
+        assert.ok(rig.becket.y < upperP[0].y - upperP[0].r, `3D even n=${n} becket must sit below upper sheave`);
+      } else {
+        assert.ok(rig.becket.y > lowerP[0].y + lowerP[0].r, `3D odd n=${n} becket must sit above lower sheave`);
+      }
+
+      // Effort collinearity
+      const lastUpper = upperP[upperP.length - 1];
+      approx(rig.effortHandle.x, lastUpper.x + lastUpper.r, 1e-6, `3D n=${n} effortHandle.x`);
+      approx(rig.effortHandle.z, lastUpper.z, 1e-6, `3D n=${n} effortHandle.z`);
+      approx(rig.effortDir.x, 0, 1e-6);
+      approx(rig.effortDir.y, -1, 1e-6);
+      approx(rig.effortDir.z, 0, 1e-6);
+
+      // 3D rope segments stay outside sheave interior on their own Z-plane
+      for (const seg of rig.ropeSegments) {
+        for (const p of rig.pulleys) {
+          const z1 = seg.z1 ?? seg.z ?? 0;
+          const z2 = seg.z2 ?? seg.z ?? 0;
+          if (Math.abs(z1 - p.z) < 0.04 || Math.abs(z2 - p.z) < 0.04) {
+            const d = pointToSegDist2D(p.x, p.y, seg.x1, seg.y1, seg.x2, seg.y2);
+            assert.ok(d >= p.r - 1e-4, `3D n=${n} p=${prog} rope pierces sheave ${p.id}: dist=${d.toFixed(4)} < r=${p.r}`);
+          }
+        }
+      }
+
+      // 3D XY wrap-to-segment continuity
+      for (let i = 0; i < rig.wraps.length; i += 1) {
+        const w = rig.wraps[i];
+        const prevSeg = rig.ropeSegments[i];
+        const nextSeg = rig.ropeSegments[i + 1];
+        const wx0 = w.cx + w.r * Math.cos(w.aStart);
+        const wy0 = w.cy + w.r * Math.sin(w.aStart);
+        const wx1 = w.cx + w.r * Math.cos(w.aEnd);
+        const wy1 = w.cy + w.r * Math.sin(w.aEnd);
+        approx(Math.hypot(prevSeg.x2 - wx0, prevSeg.y2 - wy0), 0, 1e-5, `3D n=${n} p=${prog} wrap[${i}] start gap`);
+        approx(Math.hypot(nextSeg.x1 - wx1, nextSeg.y1 - wy1), 0, 1e-5, `3D n=${n} p=${prog} wrap[${i}] end gap`);
+      }
+
+      // 2D Textbook Tandem Block geometry
+      const d = rig.diagram2D;
+      assert.ok(d, `system2 n=${n} must provide diagram2D`);
+      assert.equal(d.pulleys.length, n, `2D n=${n} total pulleys`);
+      assert.equal(d.pulleys.filter((p) => p.isFixed).length, expUpper);
+      assert.equal(d.pulleys.filter((p) => !p.isFixed).length, expLower);
+      assert.equal(d.wraps.length, n, `2D n=${n} wraps`);
+      assert.equal(d.ropeSegments.filter((s) => s.role === 'load').length, n, `2D n=${n} load strands`);
+      assert.equal(d.ropeSegments.filter((s) => s.role === 'effort').length, 1, `2D n=${n} effort strand`);
+      assert.equal(d.becket.block, isEven ? 'upper' : 'lower', `2D n=${n} becket block`);
+
+      // Zero overlapping circles in 2D
+      for (let a = 0; a < d.pulleys.length; a += 1) {
+        for (let b = a + 1; b < d.pulleys.length; b += 1) {
+          const p1 = d.pulleys[a];
+          const p2 = d.pulleys[b];
+          const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+          assert.ok(dist >= p1.r + p2.r - 1e-4, `2D n=${n} p=${prog} overlapping sheaves ${p1.id}/${p2.id}: dist=${dist.toFixed(4)}`);
+        }
+      }
+
+      // Zero circle interior penetration by ANY straight rope segment in 2D
+      for (const seg of d.ropeSegments) {
+        for (const p of d.pulleys) {
+          const dist = pointToSegDist2D(p.x, p.y, seg.x1, seg.y1, seg.x2, seg.y2);
+          assert.ok(dist >= p.r - 1e-4, `2D n=${n} p=${prog} rope pierces sheave ${p.id}: dist=${dist.toFixed(4)} < r=${p.r}`);
+        }
+      }
+
+      // 2D exact wrap-to-segment continuity
+      for (let i = 0; i < d.wraps.length; i += 1) {
+        const w = d.wraps[i];
+        const prevSeg = d.ropeSegments[i];
+        const nextSeg = d.ropeSegments[i + 1];
+        const wx0 = w.cx + w.r * Math.cos(w.aStart);
+        const wy0 = w.cy + w.r * Math.sin(w.aStart);
+        const wx1 = w.cx + w.r * Math.cos(w.aEnd);
+        const wy1 = w.cy + w.r * Math.sin(w.aEnd);
+        approx(Math.hypot(prevSeg.x2 - wx0, prevSeg.y2 - wy0), 0, 1e-5, `2D n=${n} p=${prog} wrap[${i}] start gap`);
+        approx(Math.hypot(nextSeg.x1 - wx1, nextSeg.y1 - wy1), 0, 1e-5, `2D n=${n} p=${prog} wrap[${i}] end gap`);
+      }
+    }
+  }
+});
+
+test('Pulley other subtypes: fixed, movable (angled), system1 (n=1..4), system3 (n=2..4), weston have exact unit effortDir', () => {
+  const cases = [
+    { subtype: 'fixed', count: 1 },
+    { subtype: 'movable', count: 2, angleDeg: 0 },
+    { subtype: 'movable', count: 2, angleDeg: 35 },
+    { subtype: 'movable', count: 2, angleDeg: 60 },
+    { subtype: 'system1', count: 1 },
+    { subtype: 'system1', count: 2 },
+    { subtype: 'system1', count: 3 },
+    { subtype: 'system1', count: 4 },
+    { subtype: 'system3', count: 2 },
+    { subtype: 'system3', count: 3 },
+    { subtype: 'system3', count: 4 },
+    { subtype: 'weston', count: 2 }
+  ];
+  for (const c of cases) {
+    const rig = computePulleyRigGeometry({ ...c, loadMassKg: 40, g: 10 }, 0.35);
+    assert.ok(rig.effortDir, `effortDir missing for ${JSON.stringify(c)}`);
+    approx(Math.hypot(rig.effortDir.x, rig.effortDir.y, rig.effortDir.z || 0), 1.0, 1e-5, `unit effortDir ${JSON.stringify(c)}`);
+    const effSeg = rig.ropeSegments.find((s) => s.role === 'effort');
+    assert.ok(effSeg, `effort segment missing for ${JSON.stringify(c)}`);
+    const dx = effSeg.x2 - effSeg.x1;
+    const dy = effSeg.y2 - effSeg.y1;
+    const len = Math.max(1e-6, Math.hypot(dx, dy));
+    approx(dx / len, rig.effortDir.x, 1e-4, `effortDir.x mismatch ${JSON.stringify(c)}`);
+    approx(dy / len, rig.effortDir.y, 1e-4, `effortDir.y mismatch ${JSON.stringify(c)}`);
+    assert.ok(rig.wraps.length >= 1, `wraps missing for ${JSON.stringify(c)}`);
+    if (c.subtype === 'system1') {
+      assert.equal(rig.pulleys.length, c.count + 1, `system1 n=${c.count} should have n movable + 1 redirect`);
+    }
+    if (c.subtype === 'system3') {
+      assert.equal(rig.pulleys.length, c.count, `system3 n=${c.count} pulley count`);
+      assert.ok(rig.loadBar, `system3 n=${c.count} should have horizontal loadBar`);
+    }
+  }
 });
