@@ -5,10 +5,10 @@
  * Zero-Idle-GPU on-demand rAF, High-DPR safe WebGL2 + TikZ 2D, Clean White 2x PNG Export.
  */
 
-import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=23';
-import { solvePulley } from './core/physics-pulley.js?v=23';
-import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=23';
-import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=23';
+import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=24';
+import { solvePulley } from './core/physics-pulley.js?v=24';
+import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=24';
+import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=24';
 import {
   MACHINE_TYPES,
   COMPOUND_PRESETS,
@@ -18,28 +18,38 @@ import {
   evaluateChecklistMission,
   serializeSandboxStages,
   parseSandboxStages
-} from './core/physics-compound.js?v=23';
-import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=23';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=23';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=23';
+} from './core/physics-compound.js?v=24';
+import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=24';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=24';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=24';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
 import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
-import { renderMode1Lever } from './render/mode1-lever.js?v=23';
-import { renderMode2Pulley } from './render/mode2-pulley.js?v=23';
-import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=23';
-import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=23';
-import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=23';
-import { renderModeDiagram2D } from './render/diagram-2d.js?v=23';
-import { renderMiniChart } from './render/mini-chart.js?v=23';
-import { renderLiveCharts } from './render/charts.js?v=23';
-import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=23';
+import {
+  registerLabMissions,
+  recordMissionComplete,
+  markMissionAssisted,
+  clearMissionAssisted,
+  isMissionAssisted,
+  recordSimInteract,
+  bindSimInteractListeners
+} from '../share/sim-gamification.js?v=10';
+import { renderMode1Lever } from './render/mode1-lever.js?v=24';
+import { renderMode2Pulley } from './render/mode2-pulley.js?v=24';
+import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=24';
+import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=24';
+import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=24';
+import { renderModeDiagram2D } from './render/diagram-2d.js?v=24';
+import { renderMiniChart } from './render/mini-chart.js?v=24';
+import { renderLiveCharts } from './render/charts.js?v=24';
+import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=24';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'sm_tip_dismissed_v18';
 const MISSIONS_DONE_KEY = 'sm_missions_done_v18';
+const LAB_KEY = 'simple-machines';
 const SPEEDS = [0.25, 0.5, 1, 2];
 
 const SUB_VIEWS = {
@@ -206,6 +216,9 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
     defaultOpenDesktop: !isEmbed,
     currentLab: 'simple-machines'
   });
+
+  registerLabMissions(LAB_KEY, LAB_MISSIONS.length);
+  bindSimInteractListeners(LAB_KEY);
 
   const goldenUx = initPhysicsGoldenUx({
     storageKey: 'sm_show_all_params_v1',
@@ -916,8 +929,12 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
       const ev = evaluateMission(activeMissionId, drawSt);
       if (m && ev) {
         if (ev.completed) {
-          completedMissions.add(m.id);
-          saveMissions();
+          const assisted = isMissionAssisted(LAB_KEY, m.id);
+          if (!assisted) {
+            completedMissions.add(m.id);
+            saveMissions();
+          }
+          recordMissionComplete(LAB_KEY, m.id, { solvedBySelf: !assisted });
           if (!missionSolvedExplain && m.solveExplanationTh) missionSolvedExplain = m.solveExplanationTh;
         }
         if (progressEl) progressEl.textContent = `ภารกิจสำเร็จ ${completedMissions.size}/${LAB_MISSIONS.length}`;
@@ -1228,10 +1245,14 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
   mechToggleBtn?.addEventListener('click', () => setMechBarVisible(!state.layers.showMechBar || (window.innerWidth < 1100 && !mechBar?.classList.contains('is-user-shown'))));
 
   // Dock controls
-  playBtn?.addEventListener('click', () => setPlaying(!state.playing));
+  playBtn?.addEventListener('click', () => {
+    if (!state.playing) recordSimInteract(LAB_KEY, 'run');
+    setPlaying(!state.playing);
+  });
   speedBtn?.addEventListener('click', () => { state.speedIdx = (state.speedIdx + 1) % SPEEDS.length; syncControlsFromState(); });
   document.getElementById('smResetBtn')?.addEventListener('click', () => {
     setPlaying(false);
+    clearMissionAssisted(LAB_KEY);
     Object.assign(state, structuredClone(DEFAULT_STATE), { activeMode: state.activeMode, viewMode: state.viewMode, showFBD: state.showFBD, g: state.g });
     syncSandboxSerialized(state); syncControlsFromState(); renderSandboxUI(); renderLeverLoadsList();
     renderQuickControls(); updateHudAndReadouts(); drawCurrent();
@@ -1281,6 +1302,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('smMissionSolveBtn')?.addEventListener('click', () => {
     const m = LAB_MISSIONS.find((x) => x.id === activeMissionId);
     if (!m || !canUnlockMissionSolve({ attempts: missionAttempts, hintViewed: missionHintViewed })) return;
+    markMissionAssisted(LAB_KEY, m.id);
     Object.assign(state, structuredClone(m.solvePatch));
     syncSandboxSerialized(state);
     expandTouchedAdvanced(m.solvePatch);
