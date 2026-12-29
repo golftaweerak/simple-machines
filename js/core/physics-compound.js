@@ -6,10 +6,10 @@
  */
 
 import { G_DEFAULT, clampNum, normalizeGravity, computeExternalTangent2D } from '../../share/realworld/physics-solvers.js?v=10';
-import { solveLever } from './physics-lever.js?v=29';
-import { solvePulley } from './physics-pulley.js?v=29';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=29';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=29';
+import { solveLever } from './physics-lever.js?v=30';
+import { solvePulley } from './physics-pulley.js?v=30';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=30';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=30';
 
 export const MACHINE_TYPES = Object.freeze([
   { id: 'lever', nameTh: 'คานและโมเมนต์', shortTh: 'คาน', nameEn: 'Lever & Torque' },
@@ -553,7 +553,28 @@ export function computeCompoundBenchLayout(stages = [], chainRes = {}, progress 
         w: 44,
         h: 28,
         hookY: last.inAnchor.y - 14,
+        mountMode: 'on-ramp',
         onRamp: true
+      }
+    : last.stage.type === 'screw'
+    ? {
+        x: last.outAnchor.x,
+        y: last.outAnchor.y - 20,
+        w: 50,
+        h: 32,
+        hookY: last.outAnchor.y,
+        mountMode: 'on-screw-cap',
+        onRamp: false
+      }
+    : last.stage.type === 'wedge'
+    ? {
+        x: last.sx + (last.geom.spreadPx || 0) + 48,
+        y: floorY - 26,
+        w: 46,
+        h: 32,
+        hookY: floorY - 26,
+        mountMode: 'wedge-split',
+        onRamp: false
       }
     : {
         x: last.outAnchor.x,
@@ -565,6 +586,7 @@ export function computeCompoundBenchLayout(stages = [], chainRes = {}, progress 
         w: 50,
         h: 32,
         hookY,
+        mountMode: 'hanging',
         onRamp: false
       };
 

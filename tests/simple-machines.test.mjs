@@ -655,7 +655,7 @@ test('Hygiene: Zero Emoji, Zero CDN, Zero Banned Acronyms, thin main.css, Night-
   assert.equal(/W_in|W_out|W_loss|phi_s/.test(html.replace(/data-latex="[^"]*"/g, '')), false, 'Zero raw underscores in visible HTML');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v29'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v30'/);
   assert.match(sw, /physics-compound\.js/);
   assert.match(sw, /mode5-sandbox\.js/);
 
@@ -701,7 +701,7 @@ test('Golden UX v19: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=29'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=30'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -1216,4 +1216,101 @@ test('v28 Diagram 2D parity: pullMode forwarding, leverSub/pulleySub, and pulley
     renderModeDiagram2D(ctx, { x: 0, y: 0, w: 640, h: 420 }, st, { isDark: true });
     assert.equal(ctx.counts.roundRect, 0);
   }
+});
+
+// =========================================================================
+// 7. Round 5 Edge-Case Invariants (Weston, System 1/3 Kinematics, Sandbox Mount)
+// =========================================================================
+test('Round 5 Weston: radii scale with outerRadiusM/innerRadiusM, wrap spans < 220°, < 0.005 m endpoint gap', () => {
+  const rigA = computePulleyRigGeometry({ subtype: 'weston', outerRadiusM: 0.24, innerRadiusM: 0.16, loadMassKg: 40, g: 10 }, 0.3);
+  const rigB = computePulleyRigGeometry({ subtype: 'weston', outerRadiusM: 0.36, innerRadiusM: 0.14, loadMassKg: 40, g: 10 }, 0.3);
+  const wRa = rigA.pulleys.find((p) => p.id === 'wR');
+  const wRb = rigB.pulleys.find((p) => p.id === 'wR');
+  const wra = rigA.pulleys.find((p) => p.id === 'wr');
+  const wrb = rigB.pulleys.find((p) => p.id === 'wr');
+  assert.ok(wRb.r > wRa.r, 'outer visual radius must scale up with outerRadiusM');
+  assert.ok(wrb.r / wRb.r < wra.r / wRa.r, 'inner/outer visual ratio must track innerRadiusM/outerRadiusM');
+
+  const maxSpanRad = (220 * Math.PI) / 180;
+  for (const rig of [rigA, rigB]) {
+    for (const w of rig.wraps) {
+      const span = Math.abs(w.aEnd - w.aStart);
+      assert.ok(span < maxSpanRad, `weston wrap ${w.sheaveId} span ${((span * 180) / Math.PI).toFixed(1)}° must be < 220°`);
+      const p0 = { x: w.cx + w.r * Math.cos(w.aStart), y: w.cy + w.r * Math.sin(w.aStart) };
+      const p1 = { x: w.cx + w.r * Math.cos(w.aEnd), y: w.cy + w.r * Math.sin(w.aEnd) };
+      const minDist = (pt) => Math.min(...rig.ropeSegments.flatMap((s) => [
+        Math.hypot(pt.x - s.x1, pt.y - s.y1),
+        Math.hypot(pt.x - s.x2, pt.y - s.y2)
+      ]));
+      assert.ok(minDist(p0) < 0.005, `weston wrap ${w.sheaveId} start gap ${minDist(p0).toFixed(5)} >= 0.005 m`);
+      assert.ok(minDist(p1) < 0.005, `weston wrap ${w.sheaveId} end gap ${minDist(p1).toFixed(5)} >= 0.005 m`);
+    }
+    assert.ok(rig.ropeSegments.some((s) => s.role === 'slack'), 'weston must include slack return strand');
+  }
+});
+
+test('Round 5 System 1: displacement scales by 2^i with zero pulley overlap at p=0..1', () => {
+  for (let n = 1; n <= 5; n += 1) {
+    const r = n >= 5 ? 0.135 : (n === 4 ? 0.155 : (n === 3 ? 0.175 : 0.20));
+    const hookDrop = r + 0.13;
+    const rig0 = computePulleyRigGeometry({ subtype: 'system1', count: n, loadMassKg: 40, g: 10 }, 0);
+    const rig1 = computePulleyRigGeometry({ subtype: 'system1', count: n, loadMassKg: 40, g: 10 }, 1);
+    const mov0 = rig0.pulleys.filter((p) => !p.isFixed);
+    const mov1 = rig1.pulleys.filter((p) => !p.isFixed);
+    const fixed1 = rig1.pulleys.find((p) => p.isFixed);
+    const dy0 = mov1[0].y - mov0[0].y;
+    assert.ok(dy0 > 0, `system1 n=${n} dy0 must be positive`);
+    for (let i = 0; i < n; i += 1) {
+      const dyi = mov1[i].y - mov0[i].y;
+      approx(dyi / dy0, Math.pow(2, i), 1e-6, `system1 n=${n} Δy[${i}]/Δy[0]`);
+      if (i < n - 1) {
+        assert.ok(mov1[i + 1].y - hookDrop > mov1[i].y + r + 0.02, `system1 n=${n} overlap between ${i} and ${i + 1}`);
+      }
+    }
+    assert.ok(mov1[n - 1].y + r < fixed1.y - r - 0.05, `system1 n=${n} top movable clears fixed redirect pulley`);
+  }
+});
+
+test('Round 5 System 3: movable pulleys drop -(2^i - 1)*Δy_load, mu > 0 drops efficiency < 100%, loadBar clears lowest pulley', () => {
+  const sIdeal = solvePulley({ subtype: 'system3', count: 3, loadMassKg: 70, pulleyMassKg: 0, mu: 0, g: 10 });
+  const sFric = solvePulley({ subtype: 'system3', count: 3, loadMassKg: 70, pulleyMassKg: 0, mu: 0.12, g: 10 });
+  approx(sIdeal.ima, 7, 1e-6);
+  approx(sIdeal.efficiencyPct, 100, 1e-6);
+  assert.ok(sFric.efficiencyPct < 100, `system3 mu > 0 must yield η < 100%, got ${sFric.efficiencyPct}`);
+  assert.ok(sFric.ama < sIdeal.ama, `system3 mu > 0 must lower AMA`);
+
+  for (let n = 2; n <= 5; n += 1) {
+    const r = n >= 5 ? 0.135 : (n === 4 ? 0.155 : (n === 3 ? 0.175 : 0.19));
+    const rig0 = computePulleyRigGeometry({ subtype: 'system3', count: n, loadMassKg: 40, g: 10 }, 0);
+    const rig1 = computePulleyRigGeometry({ subtype: 'system3', count: n, loadMassKg: 40, g: 10 }, 1);
+    const dLoad = rig1.loadBar.y - rig0.loadBar.y;
+    assert.ok(dLoad > 0, `system3 n=${n} loadBar must rise`);
+    approx(rig1.pulleys[0].y, rig0.pulleys[0].y, 1e-9, `system3 n=${n} fixed pulley stays fixed`);
+    for (let i = 1; i < n; i += 1) {
+      const dyi = rig1.pulleys[i].y - rig0.pulleys[i].y;
+      approx(dyi, -(Math.pow(2, i) - 1) * dLoad, 1e-6, `system3 n=${n} pulley ${i} drop`);
+    }
+    assert.ok(rig1.loadBar.y < rig1.pulleys[n - 1].y - r, `system3 n=${n} loadBar clears lowest pulley at p=1`);
+  }
+});
+
+test('Round 5 Sandbox: screw cap mountMode & wedge-split mountMode clear of right block', () => {
+  const screwPreset = COMPOUND_PRESETS.find((p) => p.stages[p.stages.length - 1].type === 'screw');
+  assert.ok(screwPreset, 'Must have a screw-last preset');
+  const sChain = solveCompoundChain({ loadN: screwPreset.loadN, stages: screwPreset.stages, outputDisplacementM: screwPreset.outputDisplacementM, g: 10 });
+  const sLayout = computeCompoundBenchLayout(screwPreset.stages, sChain, 0.4);
+  const sLast = sLayout.stages[sLayout.stages.length - 1];
+  assert.equal(sLayout.loadBox.mountMode, 'on-screw-cap');
+  assert.ok(sLayout.loadBox.y < sLast.outAnchor.y, 'screw loadBox must sit above outAnchor');
+
+  const wedgeStages = [
+    { id: 'w1', type: 'lever', connectedToNext: true, params: createDefaultParams('lever', 10) },
+    { id: 'w2', type: 'wedge', connectedToNext: true, params: createDefaultParams('wedge', 10) }
+  ];
+  const wChain = solveCompoundChain({ loadN: 1200, stages: wedgeStages, outputDisplacementM: 0.4, g: 10 });
+  const wLayout = computeCompoundBenchLayout(wedgeStages, wChain, 0.4);
+  const wLast = wLayout.stages[wLayout.stages.length - 1];
+  assert.equal(wLayout.loadBox.mountMode, 'wedge-split');
+  const bRRightEdge = wLast.sx + (wLast.geom.spreadPx || 0) + 24;
+  assert.ok(wLayout.loadBox.x - wLayout.loadBox.w * 0.5 >= bRRightEdge - 1e-6, 'wedge-split loadBox must clear right wood block');
 });

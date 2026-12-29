@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer
 } from '../../share/realworld/physics-lab-core.js?v=10';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=29';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=30';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -908,8 +908,8 @@ export function renderWheelScrewLab3D(ctx, rect, evalData, state, cam, isDark = 
     if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 + 12, sy: eVec.sy1 - 8, kind: 'f' }); }
   }
   if (state.showFBD) {
-    const wVec = projectVec3D(s.camera, rect, [0, baseScrewY + 2.40, 0.34], [0, -1, 0], 0.82, { kind: 'mg', originDot: true, lineWidth: 2.1 });
-    const nVec = projectVec3D(s.camera, rect, [0, baseScrewY + 1.78, 0.34], [0, 1, 0], 0.60, { kind: 'n', originDot: true, lineWidth: 2.0 });
+    const wVec = projectVec3D(s.camera, rect, [0, baseScrewY + 2.40, 0], [0, -1, 0], 0.82, { kind: 'mg', originDot: true, lineWidth: 2.1 });
+    const nVec = projectVec3D(s.camera, rect, [0, baseScrewY + 1.78, 0], [0, 1, 0], 0.60, { kind: 'n', originDot: true, lineWidth: 2.0 });
     if (wVec) { vectors.push(wVec); fbdLabels.push({ text: 'W', sx: wVec.sx1 + 14, sy: wVec.sy1, kind: 'mg' }); }
     if (nVec) { vectors.push(nVec); fbdLabels.push({ text: 'N', sx: nVec.sx1 - 14, sy: nVec.sy1, kind: 'n' }); }
   }
@@ -1191,10 +1191,26 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
     }
   }
 
-  // Final brass load mass W hanging directly from bottom hook (skip when last stage is inclined — crate rides on ramp!)
+  // Final brass load mass W mounted according to loadBox.mountMode
   const [lbx, lby] = toW(layout.loadBox.x, layout.loadBox.y);
   const lastStage = layout.stages[layout.stages.length - 1];
-  if (!layout.loadBox.onRamp) {
+  const mountMode = layout.loadBox.mountMode || (layout.loadBox.onRamp ? 'on-ramp' : 'hanging');
+  if (mountMode === 'on-screw-cap') {
+    const [, outYW] = lastStage ? toW(lastStage.sx, lastStage.outAnchor.y) : [lbx, lby];
+    const wMass = createBrassMassStack(s.brassMat);
+    wMass.scale.setScalar(1.15);
+    wMass.position.set(lbx, outYW + 0.06, 0);
+    s.dynGroup.add(wMass);
+  } else if (mountMode === 'wedge-split') {
+    const bRightX = lastStage ? toW(lastStage.sx + (lastStage.geom.spreadPx || 0), layout.floorY)[0] + 0.38 : lbx - 0.35;
+    const wMassX = Math.max(lbx + 0.16, bRightX + 0.34);
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), s.darkSteel);
+    placeCylinderBetween(strut, { x: bRightX, y: -1.05, z: 0 }, { x: wMassX - 0.16, y: -1.05, z: 0 }, 0);
+    const wMass = createBrassMassStack(s.brassMat);
+    wMass.scale.setScalar(1.15);
+    wMass.position.set(wMassX, -1.35 + 0.0, 0);
+    s.dynGroup.add(strut, wMass);
+  } else if (mountMode === 'hanging') {
     const wMass = createBrassMassStack(s.brassMat);
     wMass.scale.setScalar(1.28);
     wMass.position.set(lbx, lby - 0.10, 0);

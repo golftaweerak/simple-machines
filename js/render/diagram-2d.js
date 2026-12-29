@@ -19,12 +19,12 @@ import {
   drawTikzTorqueArc,
   computeExternalTangent2D
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=29';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=29';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=29';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=29';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=29';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=29';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=30';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=30';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=30';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=30';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=30';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=30';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;
@@ -308,8 +308,8 @@ function drawDiagramPulley(ctx, rect, state, tp, lPal, { compact = false, hideHe
       fill: tp.woodFill,
       axleColor: tp.ink,
       lineWidth: 1.7,
-      bracket: isTandem ? 'none' : (p.isFixed ? 'top' : 'bottom'),
-      bracketLen: isTandem ? 0 : (p.isFixed ? Math.max(12, sp.y - ceilY) : p.r * scale + 14),
+      bracket: isTandem ? 'none' : ((p.isFixed || sol.subtype === 'system3') ? 'top' : 'bottom'),
+      bracketLen: isTandem ? 0 : (p.isFixed ? Math.max(12, sp.y - ceilY) : p.r * scale + 12),
       spokeAngle: dRig.rotationAngle * (p.isFixed ? 1 : -1)
     });
   }
@@ -727,8 +727,26 @@ function drawDiagramWheelScrew(ctx, rect, state, tp, lPal, { compact = false, hi
   drawTikzMassBlock(ctx, cx, shaftTop - 16, 84, 28, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
   pushLabel(q, `W = ${(sol.loadN / 1000).toFixed(2)} kN`, cx, shaftTop - 16, { tp, lPal, color: tp.mg, fontSize: 10.2, weight: '700' });
 
-  drawTikzStealthArrow(ctx, cx + armW, shaftTop + 6, cx + armW, shaftTop - 30, { color: tp.f, lineWidth: 2.3, originDot: true });
-  pushLabel(q, `E = ${sol.effortMoveN.toFixed(1)} N`, cx + armW + 10, shaftTop - 22, { tp, lPal, color: tp.f, align: 'left', fontSize: 10.5, weight: '700' });
+  // Textbook tangential rotation symbol (⊗ into screen) at crank knob
+  const knobX = cx + armW;
+  const knobY = shaftTop + 6;
+  ctx.save();
+  ctx.strokeStyle = tp.f;
+  ctx.fillStyle = tp.bg;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(knobX, knobY, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(knobX - 5.5, knobY - 5.5);
+  ctx.lineTo(knobX + 5.5, knobY + 5.5);
+  ctx.moveTo(knobX + 5.5, knobY - 5.5);
+  ctx.lineTo(knobX - 5.5, knobY + 5.5);
+  ctx.stroke();
+  drawTikzTorqueArc(ctx, knobX, knobY, 15, { dir: 'cw', color: tp.f, lineWidth: 1.3 });
+  ctx.restore();
+  pushLabel(q, `E = ${sol.effortMoveN.toFixed(1)} N (⊗ ตั้งฉากเข้าหน้าจอ)`, knobX + 14, knobY - 22, { tp, lPal, color: tp.f, align: 'left', fontSize: 10.0, weight: '700' });
   drawTikzDimensionLine(ctx, cx, shaftTop + 34, cx + armW, shaftTop + 34, { color: tp.p });
   pushLabel(q, `R = ${sol.handleRadiusM.toFixed(2)} m`, cx + armW * 0.5, shaftTop + 47, { tp, lPal, color: tp.p, fontSize: 10 });
 
@@ -990,7 +1008,29 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
   const boxW = Math.max(36, 48 * sc);
   const boxH = Math.max(24, 30 * sc);
   const last = layout.stages[layout.stages.length - 1];
-  if (!layout.loadBox.onRamp) {
+  const mountMode = layout.loadBox.mountMode || (layout.loadBox.onRamp ? 'on-ramp' : 'hanging');
+  if (mountMode === 'on-ramp') {
+    pushLabel(q, 'W', lx, ly, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
+  } else if (mountMode === 'on-screw-cap') {
+    // Sit flush atop screw shaft with NO hanging sling piercing the threaded shaft
+    const capTopY = last ? sy(last.outAnchor.y) : ly + boxH * 0.5;
+    drawTikzMassBlock(ctx, lx, capTopY - boxH * 0.5, boxW, boxH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+    pushLabel(q, 'W', lx, capTopY - boxH * 0.5, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
+  } else if (mountMode === 'wedge-split') {
+    // Positioned cleanly to the right of right wood block bR with a short horizontal contact strut
+    const bRightX = last ? sx(last.sx + (last.geom.spreadPx || 0) + 24) : lx - boxW * 0.5 - 12;
+    const wCenterX = Math.max(lx, bRightX + boxW * 0.5 + 14);
+    ctx.save();
+    ctx.strokeStyle = tp.ink;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(bRightX, ly);
+    ctx.lineTo(wCenterX - boxW * 0.5, ly);
+    ctx.stroke();
+    ctx.restore();
+    drawTikzMassBlock(ctx, wCenterX, ly, boxW, boxH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+    pushLabel(q, 'W', wCenterX, ly, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
+  } else {
     if (last) {
       ctx.save();
       ctx.strokeStyle = tp.ink;
@@ -1002,8 +1042,8 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
       ctx.restore();
     }
     drawTikzMassBlock(ctx, lx, ly, boxW, boxH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+    pushLabel(q, 'W', lx, ly, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
   }
-  pushLabel(q, 'W', lx, ly, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
   if (state.showFBD) {
     drawTikzStealthArrow(ctx, lx, ly + 15, lx, ly + 48, { color: tp.mg, lineWidth: 2.1, originDot: true });
     pushLabel(q, `${chainRes.loadN.toFixed(0)} N`, lx + 8, ly + 40, { tp, lPal, color: tp.mg, align: 'left', fontSize: 9.8 });
