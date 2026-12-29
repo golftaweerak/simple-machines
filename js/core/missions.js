@@ -3,11 +3,11 @@
  * Pure JS — Zero DOM imports; passes identically under both g = 9.8 and g = 10.
  */
 
-import { solveLever } from './physics-lever.js?v=30';
-import { solvePulley } from './physics-pulley.js?v=30';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=30';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=30';
-import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=30';
+import { solveLever } from './physics-lever.js?v=31';
+import { solvePulley } from './physics-pulley.js?v=31';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=31';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=31';
+import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=31';
 
 export const GLOSSARY_TERMS = {
   IMA: {
