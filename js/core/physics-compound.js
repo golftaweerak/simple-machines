@@ -6,10 +6,10 @@
  */
 
 import { G_DEFAULT, clampNum, normalizeGravity, computeExternalTangent2D } from '../../share/realworld/physics-solvers.js?v=10';
-import { solveLever } from './physics-lever.js?v=28';
-import { solvePulley } from './physics-pulley.js?v=28';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=28';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=28';
+import { solveLever } from './physics-lever.js?v=29';
+import { solvePulley } from './physics-pulley.js?v=29';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=29';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=29';
 
 export const MACHINE_TYPES = Object.freeze([
   { id: 'lever', nameTh: 'คานและโมเมนต์', shortTh: 'คาน', nameEn: 'Lever & Torque' },
