@@ -6,10 +6,10 @@
  */
 
 import { G_DEFAULT, clampNum, normalizeGravity, computeExternalTangent2D } from '../../share/realworld/physics-solvers.js?v=10';
-import { solveLever } from './physics-lever.js?v=27';
-import { solvePulley } from './physics-pulley.js?v=27';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=27';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=27';
+import { solveLever } from './physics-lever.js?v=28';
+import { solvePulley } from './physics-pulley.js?v=28';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=28';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=28';
 
 export const MACHINE_TYPES = Object.freeze([
   { id: 'lever', nameTh: 'คานและโมเมนต์', shortTh: 'คาน', nameEn: 'Lever & Torque' },
@@ -293,64 +293,152 @@ export function computeCompoundBenchLayout(stages = [], chainRes = {}, progress 
       outAnchor.x = sx + axR;
       outAnchor.y = standY;
     } else if (st.type === 'pulley') {
-      const sheaveR = 16;
-      const topY = ceilY + 26;
-      const botY = floorY - 128 - p * 46;
       const strands = Math.max(2, Math.min(8, Math.round(
         (res.subtype === 'system1' || res.subtype === 'system3')
           ? res.ima
           : (res.strandCount || res.count || res.ima || 2)
       )));
-      geom.sheaveR = sheaveR;
       geom.strands = strands;
-      geom.topY = topY;
-      geom.botY = botY;
+      // Stepped Tandem Block (y-down screen coords, identical concept to system2)
+      const upperCount = Math.ceil(strands / 2);
+      const lowerCount = Math.floor(strands / 2);
+      const isEven = (strands % 2 === 0);
+      const tandemSpec = {
+        2: { rMin: 15, dr: 6, pad: 5, gap0: 76, lift: 36 },
+        3: { rMin: 12, dr: 5, pad: 5, gap0: 66, lift: 30 },
+        4: { rMin: 10.5, dr: 3.8, pad: 4.5, gap0: 54, lift: 24 },
+        5: { rMin: 8.8, dr: 3.0, pad: 4.0, gap0: 44, lift: 20 },
+        6: { rMin: 7.5, dr: 2.5, pad: 3.6, gap0: 36, lift: 16 },
+        7: { rMin: 6.5, dr: 2.1, pad: 3.2, gap0: 30, lift: 14 },
+        8: { rMin: 5.8, dr: 1.8, pad: 3.0, gap0: 26, lift: 12 }
+      }[strands] || { rMin: 10.5, dr: 3.8, pad: 4.5, gap0: 54, lift: 24 };
 
-      // Exact sheaves & load-bearing strands matching strand count / IMA
-      const topSheaves = [];
-      const botSheaves = [];
-      const internalStrands = [];
-      if (strands === 2) {
-        topSheaves.push({ x: sx, y: topY, r: sheaveR, z: 0 });
-        botSheaves.push({ x: sx, y: botY, r: sheaveR, z: 0 });
-        internalStrands.push({ p1: { x: sx - sheaveR, y: topY + sheaveR * 0.5 }, p2: { x: sx - sheaveR, y: botY }, z: 0 });
-        internalStrands.push({ p1: { x: sx + sheaveR, y: topY }, p2: { x: sx + sheaveR, y: botY }, z: 0 });
-      } else {
-        // Staggered coaxial multi-sheave block so every load-bearing strand is visually distinct & exact
-        const outerR = sheaveR;
-        const innerR = 10.5;
-        const offX = 4.5;
-        topSheaves.push({ x: sx - offX, y: topY, r: outerR, z: -0.05 });
-        topSheaves.push({ x: sx + offX, y: topY, r: innerR, z: 0.05 });
-        botSheaves.push({ x: sx - offX, y: botY, r: outerR, z: -0.05 });
-        botSheaves.push({ x: sx + offX, y: botY, r: innerR, z: 0.05 });
-        const xs = [];
-        const minX = sx - offX - outerR;
-        const maxX = sx + offX + innerR;
-        for (let k = 0; k < strands; k += 1) {
-          xs.push(minX + (k / (strands - 1)) * (maxX - minX));
+      const U = [];
+      const L = [];
+      for (let s = 0; s < strands; s += 1) {
+        const sr = tandemSpec.rMin + s * tandemSpec.dr;
+        const isUpperStep = isEven ? (s % 2 === 1) : (s % 2 === 0);
+        if (isUpperStep) {
+          U.push({ id: `u${U.length}`, x: sx, y: 0, r: sr, z: 0, block: 'upper', isFixed: true });
+        } else {
+          L.push({ id: `l${L.length}`, x: sx, y: 0, r: sr, z: 0, block: 'lower', isFixed: false });
         }
-        xs.forEach((rx, idx) => {
-          const z = idx % 2 === 0 ? -0.05 : 0.05;
-          const isDeadEnd = idx === 0 && strands % 2 === 1;
-          internalStrands.push({
-            p1: { x: rx, y: isDeadEnd ? topY + innerR * 0.8 : topY },
-            p2: { x: rx, y: botY },
-            z
-          });
-        });
       }
-      geom.topSheaves = topSheaves;
-      geom.botSheaves = botSheaves;
-      geom.internalStrands = internalStrands;
+      // Stack upper block top (largest) -> bottom (smallest) in y-down coords
+      U[U.length - 1].y = ceilY + 20 + U[U.length - 1].r;
+      for (let k = U.length - 2; k >= 0; k -= 1) {
+        U[k].y = U[k + 1].y + (U[k + 1].r + U[k].r + tandemSpec.pad);
+      }
+      const upperTopY = U[U.length - 1].y - U[U.length - 1].r;
+      const upperBotY = U[0].y + U[0].r;
 
-      // Incoming rope wraps tangentially onto top fixed pulley block
-      inCircle = { x: topSheaves[0].x, y: topY, r: topSheaves[0].r };
+      const gap = tandemSpec.gap0 - p * tandemSpec.lift;
+      // Stack lower block top (smallest) -> bottom (largest) in y-down coords
+      L[0].y = upperBotY + gap + L[0].r;
+      for (let j = 1; j < L.length; j += 1) {
+        L[j].y = L[j - 1].y + (L[j - 1].r + L[j].r + tandemSpec.pad);
+      }
+      const lowerTopY = L[0].y - L[0].r;
+      const lowerBotY = L[L.length - 1].y + L[L.length - 1].r;
+
+      const S = [];
+      for (let s = 0; s < strands; s += 1) {
+        const isUpperStep = isEven ? (s % 2 === 1) : (s % 2 === 0);
+        const idx = Math.floor(s / 2);
+        S.push(isUpperStep ? U[idx] : L[idx]);
+      }
+
+      const becket = isEven
+        ? { block: 'upper', x: sx, y: upperBotY + 6 }
+        : { block: 'lower', x: sx, y: lowerTopY - 6 };
+
+      const pickSideExtYDown = (c1, c2, wantSide) => {
+        const tPos = computeExternalTangent2D(c1, c2, 1);
+        const tNeg = computeExternalTangent2D(c1, c2, -1);
+        const posOk = (tPos.p1.x - sx) * wantSide >= 0 && (tPos.p2.x - sx) * wantSide >= 0;
+        const negOk = (tNeg.p1.x - sx) * wantSide >= 0 && (tNeg.p2.x - sx) * wantSide >= 0;
+        if (posOk && !negOk) return tPos;
+        if (negOk && !posOk) return tNeg;
+        return ((tPos.p1.x + tPos.p2.x) * 0.5 - sx) * wantSide >= ((tNeg.p1.x + tNeg.p2.x) * 0.5 - sx) * wantSide ? tPos : tNeg;
+      };
+      const normInto = (a, lo, hi) => {
+        let out = a;
+        while (out < lo) out += Math.PI * 2;
+        while (out > hi) out -= Math.PI * 2;
+        return out;
+      };
+      // In y-down screen coords: top of circle is -pi/2, bottom is +pi/2
+      const normTopWrap = (aIn, aOut) => {
+        const sA = normInto(aIn, -Math.PI * 1.5, -Math.PI * 0.5);
+        let eA = normInto(aOut, -Math.PI * 0.5, Math.PI * 0.5);
+        while (eA <= sA) eA += Math.PI * 2;
+        return { startAngle: sA, endAngle: eA };
+      };
+      const normBotWrap = (aIn, aOut) => {
+        const sA = normInto(aIn, -Math.PI * 0.5, Math.PI * 0.5);
+        let eA = normInto(aOut, Math.PI * 0.5, Math.PI * 1.5);
+        while (eA <= sA) eA += Math.PI * 2;
+        return { startAngle: sA, endAngle: eA };
+      };
+
+      const internalStrands = [];
+      const wraps = [];
+      const ptFirst = computePointToCircleTangent(becket, S[0], false);
+      // Tangent from becket to S[0] on left or right side
+      const dxB = becket.x - S[0].x;
+      const dyB = becket.y - S[0].y;
+      const dB = Math.hypot(dxB, dyB);
+      const angB = Math.atan2(dyB, dxB);
+      const betaB = dB > S[0].r + 1e-4 ? Math.acos(clampNum(S[0].r / dB, -1, 1, 0)) : 0;
+      const a1B = angB + betaB;
+      const a2B = angB - betaB;
+      const wantFirstSide = isEven ? 1 : -1;
+      const firstA = (Math.cos(a1B) * wantFirstSide >= Math.cos(a2B) * wantFirstSide) ? a1B : a2B;
+      const firstPt = { x: S[0].x + S[0].r * Math.cos(firstA), y: S[0].y + S[0].r * Math.sin(firstA) };
+      void ptFirst;
+      internalStrands.push({ p1: { x: becket.x, y: becket.y }, p2: firstPt, z: 0 });
+
+      let prevIn = firstA;
+      for (let k = 1; k < strands; k += 1) {
+        const prevS = S[k - 1];
+        const currS = S[k];
+        const wantSide = (prevS.block === 'lower' && currS.block === 'upper') ? -1 : 1;
+        const tan = pickSideExtYDown(prevS, currS, wantSide);
+        const aOutPrev = Math.atan2(tan.p1.y - prevS.y, tan.p1.x - prevS.x);
+        const aInCurr = Math.atan2(tan.p2.y - currS.y, tan.p2.x - currS.x);
+        const w = prevS.block === 'upper' ? normTopWrap(prevIn, aOutPrev) : normBotWrap(prevIn, aOutPrev);
+        wraps.push({ cx: prevS.x, cy: prevS.y, r: prevS.r, startAngle: w.startAngle, endAngle: w.endAngle, block: prevS.block });
+        internalStrands.push({ p1: tan.p1, p2: tan.p2, z: 0 });
+        prevIn = aInCurr;
+      }
+      const lastS = S[strands - 1];
+      const wLast = lastS.block === 'upper' ? normTopWrap(prevIn, 0) : normBotWrap(prevIn, Math.PI);
+      wraps.push({ cx: lastS.x, cy: lastS.y, r: lastS.r, startAngle: wLast.startAngle, endAngle: wLast.endAngle, block: lastS.block });
+
+      geom.sheaveR = L[L.length - 1].r;
+      geom.topY = U[U.length - 1].y;
+      geom.botY = L[L.length - 1].y;
+      geom.upperTopY = upperTopY;
+      geom.upperBotY = upperBotY;
+      geom.lowerTopY = lowerTopY;
+      geom.lowerBotY = lowerBotY;
+      geom.upperCount = upperCount;
+      geom.lowerCount = lowerCount;
+      geom.becket = becket;
+      geom.upperStrap = { x: sx, yTop: ceilY, yBot: isEven ? becket.y : U[0].y };
+      geom.lowerStrap = { x: sx, yTop: isEven ? L[0].y : becket.y, yBot: lowerBotY + 12 };
+      geom.topSheaves = U;
+      geom.botSheaves = L;
+      geom.internalStrands = internalStrands;
+      geom.wraps = wraps;
+
+      // Incoming rope wraps tangentially onto largest upper fixed sheave
+      inCircle = { x: U[U.length - 1].x, y: U[U.length - 1].y, r: U[U.length - 1].r };
       inAnchor.x = inCircle.x - inCircle.r;
-      inAnchor.y = topY;
-      // Output hook sits strictly BELOW the movable pulley block axle (zero cable through wheel!)
+      inAnchor.y = inCircle.y;
+      // Output hook sits strictly BELOW the movable pulley block (zero cable through wheel!)
       outAnchor.x = sx;
-      outAnchor.y = botY + sheaveR + 10;
+      outAnchor.y = lowerBotY + 12;
       outCircle = { x: outAnchor.x, y: outAnchor.y, r: 0 };
     } else if (st.type === 'inclined') {
       const th = (res.thetaRad ?? Math.atan2(1.5, 3.0));
@@ -377,11 +465,16 @@ export function computeCompoundBenchLayout(stages = [], chainRes = {}, progress 
       outCircle = { x: outAnchor.x, y: outAnchor.y, r: 0 };
     } else if (st.type === 'wedge') {
       geom.halfW = clampNum((st.params?.thicknessM || 0.16) * 110, 14, 34);
-      geom.spreadPx = p * geom.halfW * 0.65;
+      geom.wedgeH = 74;
+      geom.wedgeTipY = floorY - 28 + p * 22;
+      geom.wedgeTopY = geom.wedgeTipY - geom.wedgeH;
+      const blockTopY = floorY - 52;
+      const contactT = clampNum((geom.wedgeTipY - blockTopY) / geom.wedgeH, 0, 1);
+      geom.spreadPx = geom.halfW * contactT;
       inAnchor.x = sx;
-      inAnchor.y = floorY - 165 + p * 32;
-      outAnchor.x = sx + geom.halfW + geom.spreadPx + 30;
-      outAnchor.y = floorY - 48;
+      inAnchor.y = geom.wedgeTopY;
+      outAnchor.x = sx + geom.spreadPx + 24;
+      outAnchor.y = floorY - 26;
       inCircle = { x: inAnchor.x, y: inAnchor.y, r: 0 };
       outCircle = { x: outAnchor.x, y: outAnchor.y, r: 0 };
     } else {
@@ -453,17 +546,27 @@ export function computeCompoundBenchLayout(stages = [], chainRes = {}, progress 
 
   const last = layoutStages[layoutStages.length - 1];
   const hookY = last.outAnchor.y;
-  const loadBox = {
-    x: last.outAnchor.x,
-    y: last.stage.type === 'pulley'
-      ? hookY + 26
-      : (hookY + 26 <= floorY - 24
-        ? (floorY - 24) - p * ((floorY - 24) - (hookY + 26))
-        : floorY - 56 - p * 48),
-    w: 50,
-    h: 32,
-    hookY
-  };
+  const loadBox = last.stage.type === 'inclined'
+    ? {
+        x: last.inAnchor.x,
+        y: last.inAnchor.y,
+        w: 44,
+        h: 28,
+        hookY: last.inAnchor.y - 14,
+        onRamp: true
+      }
+    : {
+        x: last.outAnchor.x,
+        y: last.stage.type === 'pulley'
+          ? hookY + 26
+          : (hookY + 26 <= floorY - 24
+            ? (floorY - 24) - p * ((floorY - 24) - (hookY + 26))
+            : floorY - 56 - p * 48),
+        w: 50,
+        h: 32,
+        hookY,
+        onRamp: false
+      };
 
   return {
     stages: layoutStages,

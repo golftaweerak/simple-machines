@@ -352,7 +352,10 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
       aEnd: normAngleInto(tRight.angle, Math.PI * 1.5, Math.PI * 2.5),
       z: 0, block: 'lower', sheaveId: 'wm'
     };
-    const topWrap = normUpperWrap(tRight.angle, 0);
+    const topRightAngle = Math.atan2(tRight.p2.y - topF.y, tRight.p2.x - topF.x);
+    const topWrap = normUpperWrap(topRightAngle, 0);
+    const topLeftAngle = Math.atan2(tLeft.p1.y - topS.y, tLeft.p1.x - topS.x);
+    const smallWrap = normUpperWrap(topLeftAngle, topLeftAngle - Math.PI * 0.55);
     return {
       sol, ceilY, floorY, gantryObstacles,
       pulleys: [topF, topS, mov],
@@ -363,6 +366,7 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
       ],
       wraps: [
         { cx: 0, cy: topF.y, r: R, aStart: topWrap.aStart, aEnd: topWrap.aEnd, z: topF.z, block: 'upper', sheaveId: 'wR' },
+        { cx: 0, cy: topS.y, r: r, aStart: smallWrap.aStart, aEnd: smallWrap.aEnd, z: topS.z, block: 'upper', sheaveId: 'wr' },
         movWrap
       ],
       loadAnchor: { x: 0, y: mov.y - mov.r - 0.16, z: 0 },
@@ -370,18 +374,20 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
       effortHandle: { x: R, y: effY, z: topF.z },
       effortDir: { x: 0, y: -1, z: 0 },
       rotationAngle: -rise / R,
-      anchorsToBeam: [{ x: 0, y1: ceilY, y2: topF.y + R + 0.16, z: 0 }]
+      anchorsToBeam: [{ x: 0, y1: ceilY, y2: topF.y + R + 0.12, z: 0 }]
     };
   }
 
   // System 1 (IMA = 2^n): n movable pulleys + 1 fixed top redirect pulley so effort E pulls vertically downward.
   if (sol.subtype === 'system1') {
     const countP = Math.round(clampNum(sol.count, 1, 5, 3));
-    const r = countP >= 5 ? 0.145 : (countP === 4 ? 0.165 : (countP === 3 ? 0.185 : 0.21));
-    const hookDrop = r + 0.16;
+    const r = countP >= 5 ? 0.135 : (countP === 4 ? 0.155 : (countP === 3 ? 0.175 : 0.20));
+    const hookDrop = r + 0.13;
+    const maxRise = countP >= 5 ? 0.12 : (countP === 4 ? 0.20 : 0.32);
+    const effRise = p * maxRise;
+    const yStep = hookDrop + 0.09 + maxRise * 0.5;
+    const baseMovY = countP >= 5 ? -0.34 : (countP === 4 ? -0.28 : (countP === 3 ? -0.18 : -0.10));
     const xStart = -((countP + 1) * r) * 0.5;
-    const yStep = countP >= 5 ? 0.30 : (countP === 4 ? 0.34 : 0.40);
-    const baseMovY = 0.04;
     const pulleys = [];
     const ropeSegments = [];
     const wraps = [];
@@ -389,7 +395,7 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
 
     for (let i = 0; i < countP; i += 1) {
       const px = xStart + i * r;
-      const py = baseMovY + i * yStep + rise * Math.pow(0.5, i) * 0.55;
+      const py = baseMovY + i * yStep + effRise * Math.pow(0.5, i);
       pulleys.push({ id: `m${i}`, x: px, y: py, r, isFixed: false, block: 'lower', z: 0 });
       anchorsToBeam.push({ x: px - r, y1: ceilY, y2: ceilY - 0.06, z: 0 });
       ropeSegments.push({ x1: px - r, y1: ceilY - 0.04, z1: 0, x2: px - r, y2: py, z2: 0, z: 0, role: 'load' });
@@ -406,10 +412,10 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
       });
     }
     const lastMov = pulleys[pulleys.length - 1];
-    const topRedirectY = Math.min(ceilY - r - 0.24, Math.max(lastMov.y + 0.38, 1.56));
+    const topRedirectY = Math.min(ceilY - r - 0.24, Math.max(lastMov.y + 0.34, 1.56));
     const fixedR = { id: 'fRedir', x: lastMov.x + 2 * r, y: topRedirectY, r, isFixed: true, block: 'upper', z: 0 };
     pulleys.push(fixedR);
-    anchorsToBeam.push({ x: fixedR.x, y1: ceilY, y2: fixedR.y + r + 0.16, z: 0 });
+    anchorsToBeam.push({ x: fixedR.x, y1: ceilY, y2: fixedR.y + r + 0.14, z: 0 });
     ropeSegments.push({
       x1: lastMov.x + r, y1: lastMov.y, z1: 0,
       x2: fixedR.x - r, y2: fixedR.y, z2: 0,
@@ -438,11 +444,13 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
   // all left-rim ropes attach vertically to a common horizontal load bar.
   if (sol.subtype === 'system3') {
     const countP = Math.round(clampNum(sol.count, 2, 5, 3));
-    const r = countP >= 5 ? 0.145 : (countP === 4 ? 0.165 : 0.19);
-    const hookDrop = r + 0.16;
+    const r = countP >= 5 ? 0.135 : (countP === 4 ? 0.155 : (countP === 3 ? 0.175 : 0.19));
+    const hookDrop = r + 0.14;
+    const maxRise = countP >= 5 ? 0.16 : (countP === 4 ? 0.24 : (countP === 3 ? 0.32 : 0.36));
+    const effRise = p * maxRise;
+    const yStep = hookDrop + 0.04 + maxRise * 0.5;
     const xStart = -((countP - 1) * r) * 0.5;
-    const yStep = countP >= 5 ? 0.34 : (countP === 4 ? 0.38 : 0.44);
-    const topY = 1.56;
+    const topY = 1.62;
     const pulleys = [];
     const ropeSegments = [];
     const wraps = [];
@@ -450,15 +458,15 @@ export function computePulleyRigGeometry(params = {}, progress = 0) {
 
     for (let i = 0; i < countP; i += 1) {
       const px = xStart + i * r;
-      const py = topY - i * yStep;
       const isF = i === 0;
+      const py = isF ? topY : (topY - i * yStep + effRise * Math.pow(0.5, i));
       pulleys.push({ id: `p${i}`, x: px, y: py, r, isFixed: isF, block: isF ? 'upper' : 'lower', z: 0 });
-      if (isF) anchorsToBeam.push({ x: px, y1: ceilY, y2: py + r + 0.16, z: 0 });
+      if (isF) anchorsToBeam.push({ x: px, y1: ceilY, y2: py + r + 0.14, z: 0 });
       wraps.push({ cx: px, cy: py, r, aStart: Math.PI, aEnd: 0, z: 0, block: isF ? 'upper' : 'lower', sheaveId: `p${i}` });
     }
 
     const lowestPy = pulleys[pulleys.length - 1].y;
-    const loadBarY = Math.min(lowestPy - r - 0.18, Math.max(floorY + 0.72, -0.30 + rise * 0.45));
+    const loadBarY = Math.min(lowestPy - r - 0.22, Math.max(floorY + 0.72, -0.34 + effRise));
     for (let i = 0; i < countP; i += 1) {
       const curr = pulleys[i];
       ropeSegments.push({ x1: curr.x - r, y1: curr.y, z1: 0, x2: curr.x - r, y2: loadBarY, z2: 0, z: 0, role: 'load' });

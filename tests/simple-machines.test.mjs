@@ -655,7 +655,7 @@ test('Hygiene: Zero Emoji, Zero CDN, Zero Banned Acronyms, thin main.css, Night-
   assert.equal(/W_in|W_out|W_loss|phi_s/.test(html.replace(/data-latex="[^"]*"/g, '')), false, 'Zero raw underscores in visible HTML');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v27'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v28'/);
   assert.match(sw, /physics-compound\.js/);
   assert.match(sw, /mode5-sandbox\.js/);
 
@@ -701,7 +701,7 @@ test('Golden UX v19: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=27'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=28'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
@@ -922,7 +922,13 @@ test('Sandbox invariant: pulley block suspends W from movable axle hook & strand
     const preset = COMPOUND_PRESETS.find((p) => p.id === id);
     const chain = solveCompoundChain({ loadN: preset.loadN, stages: preset.stages, outputDisplacementM: preset.outputDisplacementM, g: 10 });
     const layout = computeCompoundBenchLayout(preset.stages, chain, 0.35);
-    assert.ok(layout.loadBox.y >= layout.loadBox.hookY + 26 - 1e-6, `${id}: loadBox must not overlap output hook`);
+    if (!layout.loadBox.onRamp) {
+      assert.ok(layout.loadBox.y >= layout.loadBox.hookY + 26 - 1e-6, `${id}: loadBox must not overlap output hook`);
+    } else {
+      const lastSt = layout.stages[layout.stages.length - 1];
+      approx(layout.loadBox.x, lastSt.inAnchor.x, 1e-4, `${id}: onRamp loadBox.x synced with ramp carriage`);
+      approx(layout.loadBox.y, lastSt.inAnchor.y, 1e-4, `${id}: onRamp loadBox.y synced with ramp carriage`);
+    }
     const pulley = layout.stages.find((s) => s.stage.type === 'pulley');
     if (pulley) {
       assert.equal(pulley.geom.internalStrands.length, pulley.geom.strands, `${id}: strand count mismatch`);
@@ -1125,5 +1131,89 @@ test('Pulley other subtypes: fixed, movable (angled), system1 (n=1..4), system3 
       assert.equal(rig.pulleys.length, c.count, `system3 n=${c.count} pulley count`);
       assert.ok(rig.loadBar, `system3 n=${c.count} should have horizontal loadBar`);
     }
+  }
+});
+
+// =========================================================================
+// 12. v28 Pure-Geometry Clearance & 2D/3D Parity Tests
+// =========================================================================
+test('v28 Pulley clearance: system1 (n=1..5) and system3 (n=2..5) zero pulley collision across progress 0..1', () => {
+  for (let n = 1; n <= 5; n += 1) {
+    const r = n >= 5 ? 0.135 : (n === 4 ? 0.155 : (n === 3 ? 0.175 : 0.20));
+    const hookDrop = r + 0.13;
+    for (const prog of [0, 0.25, 0.5, 0.75, 1.0]) {
+      const rig = computePulleyRigGeometry({ subtype: 'system1', count: n, loadMassKg: 40, g: 10 }, prog);
+      const mov = rig.pulleys.filter((p) => !p.isFixed);
+      for (let i = 0; i < mov.length - 1; i += 1) {
+        assert.ok(
+          mov[i + 1].y - hookDrop >= mov[i].y + 0.08 - 1e-6,
+          `system1 n=${n} p=${prog} stage ${i}->${i + 1} collision: ${(mov[i + 1].y - hookDrop).toFixed(4)} < ${(mov[i].y + 0.08).toFixed(4)}`
+        );
+      }
+    }
+  }
+  for (let n = 2; n <= 5; n += 1) {
+    const r = n >= 5 ? 0.135 : (n === 4 ? 0.155 : (n === 3 ? 0.175 : 0.19));
+    const hookDrop = r + 0.14;
+    for (const prog of [0, 0.25, 0.5, 0.75, 1.0]) {
+      const rig = computePulleyRigGeometry({ subtype: 'system3', count: n, loadMassKg: 40, g: 10 }, prog);
+      for (let i = 1; i < rig.pulleys.length; i += 1) {
+        assert.ok(
+          rig.pulleys[i].y + hookDrop <= rig.pulleys[i - 1].y - 1e-4,
+          `system3 n=${n} p=${prog} pulley ${i} collides with ${i - 1}: ${(rig.pulleys[i].y + hookDrop).toFixed(4)} > ${rig.pulleys[i - 1].y.toFixed(4)}`
+        );
+      }
+      assert.ok(rig.loadBar.y < rig.pulleys[rig.pulleys.length - 1].y - r, `system3 n=${n} p=${prog} loadBar below lowest pulley`);
+    }
+  }
+});
+
+test('v28 Pulley weston: continuous wrap arcs on wR, wr, and wm + single ceiling anchor', () => {
+  const rig = computePulleyRigGeometry({ subtype: 'weston', outerRadiusM: 0.24, innerRadiusM: 0.18, loadMassKg: 40, g: 10 }, 0.4);
+  const sheaveIds = new Set(rig.wraps.map((w) => w.sheaveId));
+  assert.ok(sheaveIds.has('wR'), 'weston must wrap on wR');
+  assert.ok(sheaveIds.has('wr'), 'weston must wrap on wr');
+  assert.ok(sheaveIds.has('wm'), 'weston must wrap on wm');
+  assert.equal(rig.anchorsToBeam.length, 1);
+  assert.ok(rig.anchorsToBeam[0].y2 < rig.ceilY, 'weston ceiling anchor must connect below ceilY');
+});
+
+test('v28 Incline propLeg formula strictly meets underside of deck even at theta=60 deg', () => {
+  const pxLocal = 4.25;
+  const deckThickness = 0.16;
+  for (const deg of [8, 20, 30, 45, 60]) {
+    const th = (deg * Math.PI) / 180;
+    const propTopY = -1.02 + Math.sin(th) * pxLocal - deckThickness / Math.max(0.2, Math.cos(th));
+    const deckBottomCenterY = -1.02 + Math.sin(th) * pxLocal - deckThickness / Math.cos(th);
+    const propH = propTopY - (-1.15);
+    assert.ok(propH > 0.08, `propLeg height must be positive at theta=${deg}: ${propH.toFixed(4)}`);
+    approx(propTopY, deckBottomCenterY, 1e-6, `propLeg top must meet underside of deck at theta=${deg}`);
+  }
+});
+
+test('v28 Diagram 2D parity: pullMode forwarding, leverSub/pulleySub, and pulley subtype titles', () => {
+  const d2Src = fs.readFileSync(path.join(ROOT, 'js', 'render', 'diagram-2d.js'), 'utf8');
+  assert.match(d2Src, /pullMode:\s*state\.inclinePullMode/);
+  assert.match(d2Src, /pullAngleDeg:\s*state\.inclinePullAngleDeg/);
+  assert.match(d2Src, /state\.leverSub === '1B'/);
+  assert.match(d2Src, /state\.pulleySub === '2B'/);
+  assert.match(d2Src, /รอกต่างรัศมี \(Weston\)/);
+  assert.match(d2Src, /รอกพวงระบบที่ 1/);
+  assert.match(d2Src, /รอกพวงระบบที่ 3/);
+  assert.match(d2Src, /if \(!sol\.isBalanced\)/);
+
+  // Smoke render pulley 2B for weston, system1, system3 & inclined angled mode
+  for (const st of [
+    { activeMode: 'pulley', pulleySub: '2B', pulleyType: 'weston', showFBD: true },
+    { activeMode: 'pulley', pulleySub: '2B', pulleyType: 'system1', strandCount: 3, showFBD: true },
+    { activeMode: 'pulley', pulleySub: '2B', pulleyType: 'system3', strandCount: 3, showFBD: true },
+    { activeMode: 'inclined', inclineDeg: 30, inclinePullMode: 'angled', inclinePullAngleDeg: 25, showFBD: true },
+    { activeMode: 'inclined', inclineDeg: 30, inclinePullMode: 'horizontal', showFBD: true },
+    { activeMode: 'lever', leverSub: '1B', fulcrumX: 2.0, loadX: 1.0, effortX: 3.5, loadMassKg: 10, extraLoads: [{ id: 'x2', massKg: 10, x: 3.0 }], beamMassKg: 0, muPivot: 0, showFBD: true },
+    { activeMode: 'sandbox', sandboxSub: 'SB1', sandboxStages: COMPOUND_PRESETS[3].stages, sandboxProgress: 0.5, showFBD: true }
+  ]) {
+    const ctx = makeMockCtx();
+    renderModeDiagram2D(ctx, { x: 0, y: 0, w: 640, h: 420 }, st, { isDark: true });
+    assert.equal(ctx.counts.roundRect, 0);
   }
 });

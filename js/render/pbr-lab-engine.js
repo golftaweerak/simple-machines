@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer
 } from '../../share/realworld/physics-lab-core.js?v=10';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=27';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=28';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -226,6 +226,9 @@ function getLeverScene(renderer) {
   loadGroup.add(loadCollar, loadRod, loadMass);
   scene.add(loadGroup);
 
+  const extraLoadsGroup = new THREE.Group();
+  scene.add(extraLoadsGroup);
+
   // Compact brass effort collar + shackle eye ring (NO protruding orange tube!)
   const effortCollar = new THREE.Group();
   const eBlock = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 0.40), brassMat);
@@ -235,7 +238,7 @@ function getLeverScene(renderer) {
   scene.add(effortCollar);
 
   scenes.lever = {
-    scene, camera, bench, knifeFulcrum, clevisHinge, beamPivot, loadGroup, loadMass, effortCollar, eRing
+    scene, camera, bench, knifeFulcrum, clevisHinge, beamPivot, loadGroup, loadMass, extraLoadsGroup, effortCollar, eRing, darkSteel, brassMat
   };
   return scenes.lever;
 }
@@ -260,9 +263,36 @@ export function renderLeverLab3D(ctx, rect, evalData, state, cam, isDark = true)
   s.beamPivot.children[0].position.x = -rig.fxW;
   s.beamPivot.rotation.z = evalData.tiltRad;
 
-  const [lx, ly] = rig.beamPt(sol.loadX, 0);
+  const items = Array.isArray(sol.loadItems) && sol.loadItems.length > 0 ? sol.loadItems : [{ x: sol.loadX, massKg: sol.loadMassKg }];
+  const firstItem = items[0];
+  const [lx, ly] = rig.beamPt(firstItem.x, 0);
+  const firstScale = clamp(0.95 + (firstItem.massKg ?? sol.loadMassKg) * 0.009, 0.95, 1.32);
   s.loadGroup.position.set(lx, ly, 0);
-  s.loadMass.scale.setScalar(rig.massScale);
+  s.loadMass.scale.setScalar(firstScale);
+  // Keep knob top seated flush into loadRod bottom (-0.305) at every massKg (including 5 kg)
+  s.loadMass.position.y = -(0.305 + 0.205 * firstScale);
+
+  // Rebuild extra hanging loads (for multi-load 1A/1B)
+  while (s.extraLoadsGroup.children.length > 0) {
+    const ch = s.extraLoadsGroup.children[s.extraLoadsGroup.children.length - 1];
+    s.extraLoadsGroup.remove(ch);
+    ch.traverse?.((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+  for (let i = 1; i < items.length; i += 1) {
+    const it = items[i];
+    const [ix, iy] = rig.beamPt(it.x, 0);
+    const scIt = clamp(0.95 + (it.massKg ?? 10) * 0.009, 0.95, 1.32);
+    const grp = new THREE.Group();
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 0.40), s.darkSteel);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 10), s.darkSteel);
+    rod.position.set(0, -0.185, 0);
+    const stack = createBrassMassStack(s.brassMat);
+    stack.scale.setScalar(scIt);
+    stack.position.set(0, -(0.305 + 0.205 * scIt), 0);
+    grp.add(col, rod, stack);
+    grp.position.set(ix, iy, 0);
+    s.extraLoadsGroup.add(grp);
+  }
 
   const [ex, ey] = rig.beamPt(sol.effortX, 0);
   s.effortCollar.position.set(ex, ey, 0);
@@ -404,10 +434,61 @@ export function renderPulleyLab3D(ctx, rect, rig, state, cam, isDark = true) {
       steelMat: s.darkSteel
     });
     s.rigGroup.add(upperGrp, lowerGrp);
+  } else if (rig.sol.subtype === 'weston') {
+    // Unified coaxial dual-radius upper block (single axle, twin outer cheek plates strictly outside both sheaves)
+    const upperSheaves = rig.pulleys.filter((p) => p.isFixed);
+    const lowerSheaves = rig.pulleys.filter((p) => !p.isFixed);
+    if (upperSheaves.length >= 2) {
+      const topR = upperSheaves[0];
+      const topSmall = upperSheaves[1];
+      const uGrp = new THREE.Group();
+      uGrp.position.set(topR.x, topR.y, 0);
+      const sheaveW = 0.09;
+      for (const sh of [topR, topSmall]) {
+        const sg = new THREE.Group();
+        sg.position.z = sh.z || 0;
+        const innerR = Math.max(0.04, sh.r - 0.012);
+        const core = new THREE.Mesh(new THREE.CylinderGeometry(innerR, innerR, sheaveW, 28), s.brassMat);
+        core.rotation.x = Math.PI / 2;
+        core.castShadow = true;
+        const flGeo = new THREE.CylinderGeometry(sh.r + 0.014, sh.r + 0.014, 0.013, 28);
+        const flL = new THREE.Mesh(flGeo, s.brassMat);
+        flL.rotation.x = Math.PI / 2;
+        flL.position.z = -sheaveW * 0.5;
+        const flR = flL.clone();
+        flR.position.z = sheaveW * 0.5;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(innerR * 1.56, 0.022, sheaveW + 0.02), s.darkSteel);
+        sg.add(core, flL, flR, spoke);
+        sg.rotation.z = rig.rotationAngle;
+        uGrp.add(sg);
+      }
+      const zCheek = 0.145;
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, zCheek * 2 + 0.05, 14), s.darkSteel);
+      axle.rotation.x = Math.PI / 2;
+      const strapH = topR.r + 0.14;
+      const strapGeo = new THREE.BoxGeometry(0.08, strapH, 0.022);
+      const stL = new THREE.Mesh(strapGeo, s.darkSteel);
+      stL.position.set(0, strapH * 0.5 - 0.03, -zCheek);
+      const stR = stL.clone();
+      stR.position.z = zCheek;
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.034, zCheek * 2 + 0.026), s.darkSteel);
+      cross.position.set(0, topR.r + 0.10, 0);
+      uGrp.add(axle, stL, stR, cross);
+      s.rigGroup.add(uGrp);
+    }
+    for (const p of lowerSheaves) {
+      const blk = createGroovedPulleyBlock3D(renderer, {
+        radius: p.r, width: 0.12, bracketSide: 'bottom', hasHook: true, brassMat: s.brassMat, steelMat: s.darkSteel
+      });
+      blk.group.position.set(p.x, p.y, p.z || 0);
+      blk.sheaveGroup.rotation.z = -rig.rotationAngle;
+      s.rigGroup.add(blk.group);
+    }
   } else {
     for (const p of rig.pulleys) {
+      const bSide = (rig.sol.subtype === 'system3' || p.isFixed) ? 'top' : 'bottom';
       const blk = createGroovedPulleyBlock3D(renderer, {
-        radius: p.r, width: 0.13, bracketSide: p.isFixed ? 'top' : 'bottom', hasHook: true, brassMat: s.brassMat, steelMat: s.darkSteel
+        radius: p.r, width: 0.13, bracketSide: bSide, hasHook: true, brassMat: s.brassMat, steelMat: s.darkSteel
       });
       blk.group.position.set(p.x, p.y, p.z || 0);
       blk.sheaveGroup.rotation.z = rig.rotationAngle * (p.isFixed ? 1 : -1);
@@ -546,7 +627,8 @@ function getInclineWedgeScene(renderer) {
   topPulley.group.position.set(4.56, 0.22, 0);
   const pullRope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), ropeMat);
   pullRope.rotation.z = Math.PI / 2;
-  rampPivot.add(rampDeck, sled, topPulley.group, pullRope);
+  const pullWrap = new THREE.Mesh(createCableWrapArcGeometry(4.56, 0.22, 0.18, Math.PI * 0.5, -Math.PI * 0.05, 0.018, 0, 14), ropeMat);
+  rampPivot.add(rampDeck, sled, topPulley.group, pullRope, pullWrap);
 
   const propLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 1, 14), darkSteel);
   propLeg.castShadow = true;
@@ -567,7 +649,7 @@ function getInclineWedgeScene(renderer) {
   wedgeGroup.visible = false;
   scene.add(wedgeGroup);
 
-  scenes.inclineWedge = { scene, camera, bench, inclineGroup, rampPivot, sled, topPulley, pullRope, propLeg, wedgeGroup, blockL, blockR, wedgeMesh, hammerHead, lastWedgeKey: '' };
+  scenes.inclineWedge = { scene, camera, bench, inclineGroup, rampPivot, sled, topPulley, pullRope, pullWrap, propLeg, wedgeGroup, blockL, blockR, wedgeMesh, hammerHead, lastWedgeKey: '' };
   return scenes.inclineWedge;
 }
 
@@ -597,19 +679,21 @@ export function renderInclineWedgeLab3D(ctx, rect, evalData, state, cam, isDark 
     const th = sol.thetaRad;
     s.rampPivot.rotation.z = th;
     const pxLocal = 4.25;
-    const topY = -1.02 + Math.sin(th) * pxLocal - 0.14;
-    const h = Math.max(0.20, topY - (-1.15));
+    const topY = -1.02 + Math.sin(th) * pxLocal - 0.16 / Math.max(0.2, Math.cos(th));
+    const h = Math.max(0.08, topY - (-1.15));
     s.propLeg.scale.set(1, h, 1);
     s.propLeg.position.set(-2.15 + Math.cos(th) * pxLocal, -1.15 + h * 0.5, 0);
     const sx = 0.72 + evalData.progress * 2.95;
     s.sled.position.set(sx, 0, 0);
     s.topPulley.group.visible = sol.pullMode === 'parallel';
     s.pullRope.visible = sol.pullMode === 'parallel';
+    if (s.pullWrap) s.pullWrap.visible = sol.pullMode === 'parallel';
     if (sol.pullMode === 'parallel') {
       s.topPulley.sheaveGroup.rotation.z = -evalData.progress * 3.2;
+      // Tangent to topPulley top groove: y = 0.22 + 0.18 = 0.40
       const ropeLen = Math.max(0.18, 4.56 - (sx + 0.38));
       s.pullRope.scale.set(1, ropeLen, 1);
-      s.pullRope.position.set((sx + 0.38) + ropeLen * 0.5, 0.34, 0);
+      s.pullRope.position.set((sx + 0.38) + ropeLen * 0.5, 0.40, 0);
     }
 
     positionOrbitCamera(s.camera, [0.15, 0.05, 0], cam, 7.6, rect, 1.65);
@@ -622,7 +706,10 @@ export function renderInclineWedgeLab3D(ctx, rect, evalData, state, cam, isDark 
     const cmW = toW(sx, 0.24, 0.38);
 
     if (layers.showForceVec !== false) {
-      const eDir = sol.pullMode === 'horizontal' ? [1, 0, 0] : tDir;
+      const beta = (sol.pullAngleDeg || 0) * DEG2RAD;
+      const eDir = sol.pullMode === 'horizontal'
+        ? [1, 0, 0]
+        : (sol.pullMode === 'angled' ? [Math.cos(th + beta), Math.sin(th + beta), 0] : tDir);
       const eOrig = sol.pullMode === 'horizontal' ? toW(sx - 0.38, 0.24, 0.38) : toW(sx + 0.38, 0.26, 0.38);
       const eVec = projectVec3D(s.camera, rect, eOrig, eDir, 1.0, { kind: 'f', originDot: true, lineWidth: 2.3 });
       if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 + 10, sy: eVec.sy1 - 10, kind: 'f' }); }
@@ -647,10 +734,14 @@ export function renderInclineWedgeLab3D(ctx, rect, evalData, state, cam, isDark 
   const wKey = `${halfW.toFixed(3)}:${lengthH.toFixed(3)}`;
   if (s.lastWedgeKey !== wKey) { s.lastWedgeKey = wKey; updateWedgeMesh(s.wedgeMesh, halfW, lengthH, 0.86); }
   const driveFrac = evalData.progress;
-  const wedgeTipY = 0.04 - driveFrac * (lengthH * 0.48);
+  const blockTopY = -0.43 + 1.15 * 0.5; // +0.145
+  const wedgeTipY = -0.06 - driveFrac * (lengthH * 0.48);
   s.wedgeMesh.position.set(0, wedgeTipY, 0);
-  s.hammerHead.position.set(0, wedgeTipY + lengthH + 0.16, 0);
-  const spread = 0.14 + driveFrac * halfW * 0.65;
+  // Hammer head height = 0.26 -> half height = 0.13 (flush on wedge top)
+  s.hammerHead.position.set(0, wedgeTipY + lengthH + 0.13, 0);
+  // Flush contact: spread equals wedge half-width at block top contact height
+  const contactFrac = clamp((blockTopY - wedgeTipY) / Math.max(0.01, lengthH), 0, 1);
+  const spread = halfW * contactFrac;
   s.blockL.position.set(-(0.525 + spread), -0.43, 0);
   s.blockR.position.set(0.525 + spread, -0.43, 0);
 
@@ -660,16 +751,21 @@ export function renderInclineWedgeLab3D(ctx, rect, evalData, state, cam, isDark 
 
   if (layers.showForceVec !== false) {
     const eTop = wedgeTipY + lengthH + 0.92;
-    const eVec = projectVec3D(s.camera, rect, [0, eTop, 0.35], [0, -1, 0], 0.72, { kind: 'f', originDot: true, lineWidth: 2.3 });
+    const eVec = projectVec3D(s.camera, rect, [0, eTop, 0.02], [0, -1, 0], 0.72, { kind: 'f', originDot: true, lineWidth: 2.3 });
     if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx0 + 16, sy: (eVec.sy0 + eVec.sy1) * 0.5, kind: 'f' }); }
   }
   if (state.showFBD) {
-    const nL = projectVec3D(s.camera, rect, [-(0.08 + spread * 0.6), -0.35, 0.48], [-1, 0.2, 0], 0.76, { kind: 'n', originDot: true, lineWidth: 2.1 });
-    const nR = projectVec3D(s.camera, rect, [0.08 + spread * 0.6, -0.35, 0.48], [1, 0.2, 0], 0.76, { kind: 'n', originDot: true, lineWidth: 2.1 });
-    if (nL) { vectors.push(nL); fbdLabels.push({ text: 'N_face', sx: nL.sx1 - 14, sy: nL.sy1 - 10, kind: 'n' }); }
-    if (nR) { vectors.push(nR); fbdLabels.push({ text: 'N_face', sx: nR.sx1 + 14, sy: nR.sy1 - 10, kind: 'n' }); }
-    const wL = projectVec3D(s.camera, rect, [-(1.05 + spread), -0.43, 0.45], [1, 0, 0], 0.48, { kind: 'mg', originDot: true, lineWidth: 1.9 });
-    const wR = projectVec3D(s.camera, rect, [1.05 + spread, -0.43, 0.45], [-1, 0, 0], 0.48, { kind: 'mg', originDot: true, lineWidth: 1.9 });
+    const beta = sol.betaRad;
+    const nx = Math.cos(beta);
+    const ny = Math.sin(beta);
+    const faceMidY = wedgeTipY + lengthH * 0.45;
+    const faceX = halfW * 0.45;
+    const nL = projectVec3D(s.camera, rect, [-faceX, faceMidY, 0.02], [-nx, -ny, 0], 0.76, { kind: 'n', originDot: true, lineWidth: 2.1 });
+    const nR = projectVec3D(s.camera, rect, [faceX, faceMidY, 0.02], [nx, -ny, 0], 0.76, { kind: 'n', originDot: true, lineWidth: 2.1 });
+    if (nL) { vectors.push(nL); fbdLabels.push({ text: 'N_face', sx: nL.sx1 - 14, sy: nL.sy1 + 10, kind: 'n' }); }
+    if (nR) { vectors.push(nR); fbdLabels.push({ text: 'N_face', sx: nR.sx1 + 14, sy: nR.sy1 + 10, kind: 'n' }); }
+    const wL = projectVec3D(s.camera, rect, [-(1.05 + spread), -0.43, 0.02], [1, 0, 0], 0.48, { kind: 'mg', originDot: true, lineWidth: 1.9 });
+    const wR = projectVec3D(s.camera, rect, [1.05 + spread, -0.43, 0.02], [-1, 0, 0], 0.48, { kind: 'mg', originDot: true, lineWidth: 1.9 });
     if (wL) { vectors.push(wL); fbdLabels.push({ text: 'W', sx: wL.sx0 - 14, sy: wL.sy0, kind: 'mg' }); }
     if (wR) { vectors.push(wR); fbdLabels.push({ text: 'W', sx: wR.sx0 + 14, sy: wR.sy0, kind: 'mg' }); }
   }
@@ -698,6 +794,14 @@ function getWheelScrewScene(renderer) {
   const standF = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.20, 0.14), darkSteel);
   standF.position.set(0, -0.18, 0.48);
   const standB = standF.clone(); standB.position.z = -0.48;
+  // Steel through-axle shaft spanning z in [-0.55, +0.55] + bearing collars into both stands
+  const axleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.10, 18), alumMat);
+  axleShaft.rotation.x = Math.PI / 2;
+  axleShaft.position.set(0, 0.78, 0);
+  const collarGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 18);
+  const collarF = new THREE.Mesh(collarGeo, darkSteel);
+  collarF.rotation.x = Math.PI / 2; collarF.position.set(0, 0.78, 0.48);
+  const collarB = collarF.clone(); collarB.position.z = -0.48;
   const rotor = new THREE.Group(); rotor.position.set(0, 0.78, 0);
   const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 14, 42), wheelMat);
   const spokes = new THREE.Group();
@@ -712,7 +816,7 @@ function getWheelScrewScene(renderer) {
   const eRope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), ropeMat);
   const wMass = createBrassMassStack(brassMat); wMass.scale.setScalar(1.45);
   const eGrip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 14), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 }));
-  wheelGroup.add(basePlate, standF, standB, rotor, wRope, eRope, wMass, eGrip);
+  wheelGroup.add(basePlate, standF, standB, axleShaft, collarF, collarB, rotor, wRope, eRope, wMass, eGrip);
   scene.add(wheelGroup);
 
   const screwGroup = new THREE.Group();
@@ -757,7 +861,7 @@ export function renderWheelScrewLab3D(ctx, rect, evalData, state, cam, isDark = 
     s.outerRim.scale.setScalar(R / 0.95);
     s.spokes.scale.setScalar(R / 0.95);
     s.axleDrum.scale.set(r / 0.28, 1, r / 0.28);
-    s.rotor.rotation.z = evalData.angleRad;
+    s.rotor.rotation.z = -evalData.angleRad;
     const cy = 0.78;
     const massY = -0.82 + evalData.progress * 0.72;
     const effY = 0.22 - evalData.progress * 0.72;
@@ -770,12 +874,12 @@ export function renderWheelScrewLab3D(ctx, rect, evalData, state, cam, isDark = 
     const comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
     if (comp && comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
     if (layers.showForceVec !== false) {
-      const eVec = projectVec3D(s.camera, rect, [R, effY, 0.18], [0, -1, 0], 0.75, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      const eVec = projectVec3D(s.camera, rect, [R, effY, 0.0], [0, -1, 0], 0.75, { kind: 'f', originDot: true, lineWidth: 2.3 });
       if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 + 14, sy: eVec.sy1, kind: 'f' }); }
     }
     if (state.showFBD) {
-      const wVec = projectVec3D(s.camera, rect, [-r, massY - 0.08, 0.22], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.1 });
-      const tVec = projectVec3D(s.camera, rect, [-r, cy - 0.12, 0.22], [0, 1, 0], 0.56, { kind: 'n', originDot: true, lineWidth: 1.9 });
+      const wVec = projectVec3D(s.camera, rect, [-r, massY - 0.08, -0.14], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.1 });
+      const tVec = projectVec3D(s.camera, rect, [-r, cy - 0.14, -0.14], [0, 1, 0], 0.56, { kind: 'n', originDot: true, lineWidth: 1.9 });
       if (wVec) { vectors.push(wVec); fbdLabels.push({ text: 'W', sx: wVec.sx1 - 14, sy: wVec.sy1, kind: 'mg' }); }
       if (tVec) { vectors.push(tVec); fbdLabels.push({ text: 'T', sx: tVec.sx1 - 14, sy: tVec.sy1, kind: 'n' }); }
     }
@@ -854,19 +958,20 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
   const toW = (x, y, z = 0) => [(x - cxMid) * sc, (layout.floorY - y) * sc - 1.35, z];
   const progress = state.sandboxProgress ?? 0.35;
 
-  // Overhead gantry frame spanning all stages
+  // Overhead gantry frame spanning all stages (aligned to z = -0.14)
   const spanW = Math.max(4.4, layout.totalWidth * sc + 0.8);
   const ceilWY = (layout.floorY - layout.ceilY) * sc - 1.35;
   const postH = Math.max(1.5, ceilWY - (-1.35));
+  const beamZ = -0.14;
   const beam = new THREE.Mesh(new THREE.BoxGeometry(spanW, 0.16, 0.28), s.darkSteel);
-  beam.position.set(0, ceilWY + 0.08, -0.18);
+  beam.position.set(0, ceilWY + 0.08, beamZ);
   beam.castShadow = true;
   const postL = new THREE.Mesh(new THREE.BoxGeometry(0.16, postH, 0.20), s.darkSteel);
-  postL.position.set(-spanW * 0.48, -1.35 + postH * 0.5, -0.18);
+  postL.position.set(-spanW * 0.48, -1.35 + postH * 0.5, beamZ);
   const postR = postL.clone(); postR.position.x = spanW * 0.48;
   s.dynGroup.add(beam, postL, postR);
 
-  // Build miniature 3D machine at each stage slot
+  // Build miniature 3D machine at each stage slot (synced with computeCompoundBenchLayout)
   const stageLabels = [];
   for (const st of layout.stages) {
     const [wx] = toW(st.sx, layout.floorY);
@@ -877,12 +982,24 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
       const R3d = st.geom.R * sc;
       const r3d = st.geom.rPx * sc;
       const standH = Math.max(0.5, wy - (-1.35));
-      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.14, standH, 0.36), s.darkSteel);
-      stand.position.set(wx, -1.35 + standH * 0.5, -0.12);
+      // Support stand strictly behind wheel (z = -0.22, depth = 0.12) + steel axle reaching z = 0
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.14, standH, 0.12), s.darkSteel);
+      stand.position.set(wx, -1.35 + standH * 0.5, -0.22);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 12), s.alumMat);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.set(wx, wy, -0.07);
+      const rotor = new THREE.Group();
+      rotor.position.set(wx, wy, 0);
+      rotor.rotation.z = progress * Math.PI * 2;
       const rim = new THREE.Mesh(new THREE.TorusGeometry(R3d, 0.042, 10, 28), s.wheelMat);
-      rim.position.set(wx, wy, 0);
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(r3d, r3d, 0.22, 18), s.brassMat);
-      drum.rotation.x = Math.PI / 2; drum.position.set(wx, wy, 0);
+      for (let k = 0; k < 4; k += 1) {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, R3d * 1.94, 8), s.alumMat);
+        sp.rotation.z = (k * Math.PI) / 4;
+        rotor.add(sp);
+      }
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(r3d, r3d, 0.20, 18), s.brassMat);
+      drum.rotation.x = Math.PI / 2;
+      rotor.add(rim, drum);
       // Effort rope hanging vertically tangent from left rim of large wheel to E grip
       if (st.geom.effortStart) {
         const [ex0, ey0] = toW(st.geom.effortStart.x, st.geom.effortStart.y);
@@ -893,83 +1010,146 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
         eGrip.position.set(ex1, ey1, 0);
         s.dynGroup.add(eRope, eGrip);
       }
-      s.dynGroup.add(stand, rim, drum);
+      s.dynGroup.add(stand, axle, rotor);
     } else if (type === 'pulley') {
-      const topSheaves = st.geom.topSheaves || [{ x: st.sx, y: st.geom.topY, r: st.geom.sheaveR, z: 0 }];
-      const botSheaves = st.geom.botSheaves || [{ x: st.sx, y: st.geom.botY, r: st.geom.sheaveR, z: 0 }];
-      for (const sh of topSheaves) {
-        const [tx, ty] = toW(sh.x, sh.y);
-        const blk = createGroovedPulleyBlock3D(renderer, { radius: sh.r * sc, width: 0.09, bracketSide: 'top', hasHook: false, brassMat: s.brassMat, steelMat: s.darkSteel });
-        blk.group.position.set(tx, ty, sh.z || 0);
-        s.dynGroup.add(blk.group);
-      }
-      for (let idx = 0; idx < botSheaves.length; idx += 1) {
-        const sh = botSheaves[idx];
-        const [bx, by] = toW(sh.x, sh.y);
-        const blk = createGroovedPulleyBlock3D(renderer, { radius: sh.r * sc, width: 0.09, bracketSide: 'bottom', hasHook: idx === 0, brassMat: s.brassMat, steelMat: s.darkSteel });
-        blk.group.position.set(bx, by, sh.z || 0);
-        s.dynGroup.add(blk.group);
-      }
-      // Exact load-bearing rope strands matching IMA / strand count
+      const upperSheaves = (st.geom.topSheaves || []).map((sh) => {
+        const [sxw, syw] = toW(sh.x, sh.y);
+        return { x: sxw, y: syw, r: sh.r * sc };
+      });
+      const lowerSheaves = (st.geom.botSheaves || []).map((sh) => {
+        const [sxw, syw] = toW(sh.x, sh.y);
+        return { x: sxw, y: syw, r: sh.r * sc };
+      });
+      const becketW = st.geom.becket
+        ? { block: st.geom.becket.block, x: toW(st.geom.becket.x, st.geom.becket.y)[0], y: toW(st.geom.becket.x, st.geom.becket.y)[1] }
+        : null;
+      const upperGrp = createTandemSheaveBlock3D({
+        sheaves: upperSheaves,
+        sheaveWidth: 0.068,
+        bracketSide: 'top',
+        hasHook: true,
+        becket: becketW?.block === 'upper' ? becketW : null,
+        rotationAngle: -progress * 2.4,
+        refR: 0.16,
+        brassMat: s.brassMat,
+        steelMat: s.darkSteel
+      });
+      upperGrp.position.x = wx;
+      const lowerGrp = createTandemSheaveBlock3D({
+        sheaves: lowerSheaves,
+        sheaveWidth: 0.068,
+        bracketSide: 'bottom',
+        hasHook: true,
+        becket: becketW?.block === 'lower' ? becketW : null,
+        rotationAngle: progress * 2.4,
+        refR: 0.16,
+        brassMat: s.brassMat,
+        steelMat: s.darkSteel
+      });
+      lowerGrp.position.x = wx;
+      s.dynGroup.add(upperGrp, lowerGrp);
+
+      // Explicit steel hanger bracket connecting upper pulley block back/up to beam at z = -0.14
+      const uTopY = upperSheaves.length ? Math.max(...upperSheaves.map((u) => u.y + u.r)) : ceilWY - 0.16;
+      const hArm = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 1, 8), s.darkSteel);
+      placeCylinderBetween(hArm, { x: wx, y: ceilWY + 0.02, z: beamZ }, { x: wx, y: uTopY + 0.08, z: 0 });
+      s.dynGroup.add(hArm);
+
+      // Exact external tangent rope segments + groove wrap arcs
       for (const strand of (st.geom.internalStrands || [])) {
         const p1 = toW(strand.p1.x, strand.p1.y);
         const p2 = toW(strand.p2.x, strand.p2.y);
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 8), s.ropeMat);
-        placeCylinderBetween(seg, { x: p1[0], y: p1[1] }, { x: p2[0], y: p2[1] }, strand.z || 0);
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 1, 8), s.ropeMat);
+        placeCylinderBetween(seg, { x: p1[0], y: p1[1] }, { x: p2[0], y: p2[1] }, 0);
         s.dynGroup.add(seg);
       }
-      // Hook rod from movable pulley axle down to load hook (zero cable through wheel!)
-      const [hx, hy0] = toW(st.sx, st.geom.botY);
+      for (const w of (st.geom.wraps || [])) {
+        const [wcx, wcy] = toW(w.cx, w.cy);
+        const a0 = -w.startAngle;
+        const a1 = -w.endAngle;
+        const wg = createCableWrapArcGeometry(wcx, wcy, w.r * sc, a0, a1, 0.013, 0, 14);
+        if (wg) s.dynGroup.add(new THREE.Mesh(wg, s.ropeMat));
+      }
+      // Hook rod from movable pulley bottom to outAnchor
+      const [hx, hy0] = toW(st.sx, st.geom.lowerBotY ?? st.geom.botY);
       const [, hy1] = toW(st.outAnchor.x, st.outAnchor.y);
       const hookRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), s.darkSteel);
       placeCylinderBetween(hookRod, { x: hx, y: hy0 }, { x: hx, y: hy1 }, 0);
       s.dynGroup.add(hookRod);
     } else if (type === 'lever') {
-      const hinge = createPinnedClevisHinge3D(renderer, { height: 1.15, baseWidth: 0.42, depth: 0.32, beamDepth: 0.22, steelMat: s.alumMat, baseMat: s.darkSteel, brassMat: s.brassMat });
+      const [fx, fy] = toW(st.sx, st.geom.pivotY);
+      const hingeH = Math.max(0.4, fy - (-1.35));
+      const hinge = createPinnedClevisHinge3D(renderer, { height: hingeH, baseWidth: 0.42, depth: 0.32, beamDepth: 0.22, steelMat: s.alumMat, baseMat: s.darkSteel, brassMat: s.brassMat });
       hinge.group.position.set(wx, -1.35, 0);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.09, 0.22), s.alumMat);
-      bar.position.set(wx, -0.20, 0);
-      bar.rotation.z = (progress - 0.5) * 0.24;
+      const pIn = toW(st.inAnchor.x, st.inAnchor.y);
+      const pOut = toW(st.outAnchor.x, st.outAnchor.y);
+      const len = Math.max(0.4, Math.hypot(pOut[0] - pIn[0], pOut[1] - pIn[1]));
+      const ang = Math.atan2(pOut[1] - pIn[1], pOut[0] - pIn[0]);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.22), s.alumMat);
+      bar.position.set((pIn[0] + pOut[0]) * 0.5, (pIn[1] + pOut[1]) * 0.5, 0);
+      bar.rotation.z = ang;
       s.dynGroup.add(hinge.group, bar);
     } else if (type === 'inclined') {
       const th = st.geom.th || 0.46;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.10, 0.58), s.alumMat);
-      deck.position.set(wx, -0.92, 0);
+      const [x0w, y0w] = toW(st.geom.x0, st.geom.y0);
+      const rampLenW = st.geom.rampLen * sc;
+      const deckMidX = x0w + Math.cos(th) * rampLenW * 0.5;
+      const deckMidY = y0w + Math.sin(th) * rampLenW * 0.5;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(rampLenW, 0.10, 0.58), s.alumMat);
+      deck.position.set(deckMidX, deckMidY, 0);
       deck.rotation.z = th;
+      // Ramp support prop from underside of high end down to bench (-1.35)
+      const propX = x0w + Math.cos(th) * rampLenW * 0.88;
+      const propTopY = y0w + Math.sin(th) * rampLenW * 0.88 - 0.05 / Math.max(0.2, Math.cos(th));
+      const propH = Math.max(0.10, propTopY - (-1.35));
+      const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, propH, 10), s.darkSteel);
+      prop.position.set(propX, -1.35 + propH * 0.5, 0);
+      // Load crate synced with computeCompoundBenchLayout inAnchor
+      const [cxw, cyw] = toW(st.inAnchor.x, st.inAnchor.y);
       const crate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.36), s.woodMat);
-      const dOff = (progress - 0.5) * 0.95;
-      crate.position.set(wx + Math.cos(th) * dOff - Math.sin(th) * 0.18, -0.92 + Math.sin(th) * dOff + Math.cos(th) * 0.18, 0);
+      crate.position.set(cxw, cyw, 0);
       crate.rotation.z = th;
-      s.dynGroup.add(deck, crate);
+      s.dynGroup.add(deck, prop, crate);
     } else if (type === 'wedge') {
-      const bL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.48), s.woodMat);
+      const halfW3 = (st.geom.halfW || 20) * sc;
+      const wedgeH3 = (st.geom.wedgeH || 74) * sc;
+      const [, tipYW] = toW(st.sx, st.geom.wedgeTipY ?? (layout.floorY - 28 + progress * 22));
+      const spW = (st.geom.spreadPx || 0) * sc;
+      const bW = 0.38;
+      const bH = 52 * sc;
+      const bL = new THREE.Mesh(new THREE.BoxGeometry(bW, bH, 0.48), s.woodMat);
       const bR = bL.clone();
-      const sp = 0.28 + progress * 0.16;
-      bL.position.set(wx - sp, -1.06, 0); bR.position.set(wx + sp, -1.06, 0);
+      bL.position.set(wx - spW - bW * 0.5, -1.35 + bH * 0.5, 0);
+      bR.position.set(wx + spW + bW * 0.5, -1.35 + bH * 0.5, 0);
       const wMesh = new THREE.Mesh(new THREE.BufferGeometry(), s.alumMat);
-      updateWedgeMesh(wMesh, 0.20, 0.85, 0.44);
-      wMesh.position.set(wx, -0.82 - progress * 0.32, 0);
+      updateWedgeMesh(wMesh, halfW3, wedgeH3, 0.44);
+      wMesh.position.set(wx, tipYW, 0);
       s.dynGroup.add(bL, bR, wMesh);
     } else {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.34, 18), s.darkSteel);
       base.position.set(wx, -1.18, 0);
-      const scObj = createAcmeScrewThread3D(renderer, { coreRadius: 0.08, threadDepth: 0.028, pitch: 0.09, length: 0.92, radialSegs: 18, steelMat: s.alumMat });
-      scObj.group.position.set(wx, -1.12 + progress * 0.35, 0);
+      const [, outYW] = toW(st.sx, st.outAnchor.y);
+      const shaftLen = Math.max(0.5, outYW - (-1.05));
+      const scObj = createAcmeScrewThread3D(renderer, { coreRadius: 0.08, threadDepth: 0.028, pitch: 0.09, length: shaftLen, radialSegs: 18, steelMat: s.alumMat });
+      scObj.group.position.set(wx, -1.05, 0);
       scObj.group.rotation.y = -progress * 4.5;
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.12, 16), s.brassMat);
-      cap.position.set(wx, -0.18 + progress * 0.35, 0);
+      cap.position.set(wx, outYW, 0);
       s.dynGroup.add(base, scObj.group, cap);
     }
 
     stageLabels.push({ text: st.labelText, pt: toW(st.sx, layout.ceilY - layout.ceilBeamH - 22, 0.1) });
   }
 
-  // Guide pulleys & connecting transmission cables (exact external tangents + curved groove wrap!)
+  // Guide pulleys with explicit steel hanger brackets back/up to overhead beam (zero floating pulleys!)
   for (const gp of layout.guidePulleys) {
     const [gx, gy] = toW(gp.x, gp.y);
     const blk = createGroovedPulleyBlock3D(renderer, { radius: gp.r * sc, width: 0.08, bracketSide: 'top', hasHook: false, brassMat: s.brassMat, steelMat: s.darkSteel });
     blk.group.position.set(gx, gy, 0);
     s.dynGroup.add(blk.group);
+    const gArm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), s.darkSteel);
+    placeCylinderBetween(gArm, { x: gx, y: ceilWY + 0.02, z: beamZ }, { x: gx, y: gy + gp.r * sc + 0.05, z: 0 });
+    s.dynGroup.add(gArm);
   }
   for (const conn of layout.connections) {
     if (conn.connected) {
@@ -1011,19 +1191,21 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
     }
   }
 
-  // Final brass load mass W hanging directly from bottom hook (0 gap!)
+  // Final brass load mass W hanging directly from bottom hook (skip when last stage is inclined — crate rides on ramp!)
   const [lbx, lby] = toW(layout.loadBox.x, layout.loadBox.y);
-  const wMass = createBrassMassStack(s.brassMat);
-  wMass.scale.setScalar(1.28);
-  wMass.position.set(lbx, lby - 0.10, 0);
   const lastStage = layout.stages[layout.stages.length - 1];
-  if (lastStage) {
-    const [ox, oy] = toW(lastStage.outAnchor.x, lastStage.outAnchor.y);
-    const sling = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 8), s.darkSteel);
-    placeCylinderBetween(sling, { x: ox, y: oy }, { x: lbx, y: lby + 0.12 }, 0);
-    s.dynGroup.add(sling);
+  if (!layout.loadBox.onRamp) {
+    const wMass = createBrassMassStack(s.brassMat);
+    wMass.scale.setScalar(1.28);
+    wMass.position.set(lbx, lby - 0.10, 0);
+    if (lastStage) {
+      const [ox, oy] = toW(lastStage.outAnchor.x, lastStage.outAnchor.y);
+      const sling = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 8), s.darkSteel);
+      placeCylinderBetween(sling, { x: ox, y: oy }, { x: lbx, y: lby + 0.12 }, 0);
+      s.dynGroup.add(sling);
+    }
+    s.dynGroup.add(wMass);
   }
-  s.dynGroup.add(wMass);
 
   const dist = clamp(5.8 + layout.stages.length * 1.15, 6.8, 11.2);
   positionOrbitCamera(s.camera, [0, 0.12, 0], cam, dist, rect, 1.72);
@@ -1035,8 +1217,15 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
   const fbdLabels = [];
   const first = layout.stages[0];
   if (layers.showForceVec !== false && first) {
-    const pIn = toW(first.inAnchor.x, first.inAnchor.y, 0.22);
-    const eVec = projectVec3D(s.camera, rect, pIn, [0, -1, 0], 0.72, { kind: 'f', originDot: true, lineWidth: 2.3 });
+    const pIn = toW(first.inAnchor.x, first.inAnchor.y, 0.0);
+    let eDir = [0, -1, 0];
+    if (first.stage.type === 'inclined') {
+      const th1 = first.geom.th || 0.46;
+      eDir = [Math.cos(th1), Math.sin(th1), 0];
+    } else if (first.stage.type === 'screw') {
+      eDir = [0, 0, 1];
+    }
+    const eVec = projectVec3D(s.camera, rect, pIn, eDir, 0.72, { kind: 'f', originDot: true, lineWidth: 2.3 });
     if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 - 14, sy: eVec.sy1, kind: 'f' }); }
   }
   if (state.showFBD) {

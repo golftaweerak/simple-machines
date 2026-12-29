@@ -19,12 +19,12 @@ import {
   drawTikzTorqueArc,
   computeExternalTangent2D
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=27';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=27';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=27';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=27';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=27';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=27';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=28';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=28';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=28';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=28';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=28';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=28';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;
@@ -135,34 +135,41 @@ function drawDiagramLever(ctx, rect, state, tp, lPal, { compact = false, hideHea
   const ePt = onBeam(sol.effortX);
   const cgPt = onBeam(sol.cgX);
 
-  // Load mass block suspended under load point
+  // Load mass block(s) suspended under every load point in sol.loadItems (supports extraLoads)
+  const items = Array.isArray(sol.loadItems) && sol.loadItems.length > 0 ? sol.loadItems : [{ x: sol.loadX, massKg: sol.loadMassKg }];
   const blockH = 26;
   const blockW = 34;
-  ctx.strokeStyle = tp.ink;
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(wPt.x, wPt.y + 6);
-  ctx.lineTo(wPt.x, wPt.y + 28);
-  ctx.stroke();
-  drawTikzMassBlock(ctx, wPt.x, wPt.y + 28 + blockH * 0.5, blockW, blockH, {
-    fill: tp.woodFill, stroke: tp.ink, lineWidth: 1.6, comDot: false
+  items.forEach((it, idx) => {
+    const itPt = onBeam(it.x);
+    ctx.strokeStyle = tp.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(itPt.x, itPt.y + 6);
+    ctx.lineTo(itPt.x, itPt.y + 28);
+    ctx.stroke();
+    drawTikzMassBlock(ctx, itPt.x, itPt.y + 28 + blockH * 0.5, blockW, blockH, {
+      fill: tp.woodFill, stroke: tp.ink, lineWidth: 1.6, comDot: false
+    });
+    const wLbl = items.length > 1 ? `W_${idx + 1}` : 'W';
+    pushLabel(q, wLbl, itPt.x, itPt.y + 28 + blockH * 0.5, { tp, lPal, color: tp.mg, fontSize: 11.5, weight: '700' });
   });
-  pushLabel(q, 'W', wPt.x, wPt.y + 28 + blockH * 0.5, { tp, lPal, color: tp.mg, fontSize: 11.5, weight: '700' });
 
-  // Effort force arrow E
+  // Effort force arrow E (hidden when balanced so F_E = 0 is visually honest)
   const phi = sol.effortAngleDeg * DEG2RAD;
   const exDir = -Math.sign(sol.effortSigned || 1) * Math.cos(phi);
   const eyDir = -sol.effortPushSignY * Math.sin(phi); // screen y-down
   const eLen = clamp(56, 46, Math.min(72, rect.h * 0.22));
-  drawTikzStealthArrow(ctx, ePt.x, ePt.y, ePt.x + exDir * eLen, ePt.y + eyDir * eLen, {
-    color: tp.f, lineWidth: 2.3, originDot: true
-  });
-  pushLabel(q, `E = ${sol.effortN.toFixed(0)} N`, ePt.x + exDir * (eLen + 14), ePt.y + eyDir * (eLen + 10), {
-    tp, lPal, color: tp.f, align: exDir < -0.2 ? 'right' : (exDir > 0.2 ? 'left' : 'center'), fontSize: 11, weight: '700'
-  });
+  if (!sol.isBalanced) {
+    drawTikzStealthArrow(ctx, ePt.x, ePt.y, ePt.x + exDir * eLen, ePt.y + eyDir * eLen, {
+      color: tp.f, lineWidth: 2.3, originDot: true
+    });
+    pushLabel(q, `E = ${sol.effortN.toFixed(0)} N`, ePt.x + exDir * (eLen + 14), ePt.y + eyDir * (eLen + 10), {
+      tp, lPal, color: tp.f, align: exDir < -0.2 ? 'right' : (exDir > 0.2 ? 'left' : 'center'), fontSize: 11, weight: '700'
+    });
+  }
 
   // Moment arcs around fulcrum
-  if (state.showFBD || state.mode1SubView === '1B') {
+  if (state.showFBD || state.leverSub === '1B' || state.mode1SubView === '1B') {
     const loadDir = sol.tauLoad >= 0 ? 'ccw' : 'cw';
     const effDir = loadDir === 'ccw' ? 'cw' : 'ccw';
     drawTikzTorqueArc(ctx, fx, pivotY, 34, { dir: loadDir, color: tp.mg, lineWidth: 1.6, sweepRad: Math.PI * 0.55 });
@@ -221,8 +228,9 @@ function drawDiagramPulley(ctx, rect, state, tp, lPal, { compact = false, hideHe
   const isTandem = Boolean(rig.diagram2D);
   const q = [];
 
+  const isPulley2B = state.pulleySub === '2B' || state.mode2SubView === '2B';
   const ceilY = rect.y + Math.max(44, rect.h * 0.14);
-  const cx = rect.x + rect.w * (state.mode2SubView === '2B' ? 0.44 : 0.5);
+  const cx = rect.x + rect.w * (isPulley2B ? 0.44 : 0.5);
   const spanW = Math.min(280, rect.w * 0.64);
   drawTikzHatchedSurface(ctx, cx - spanW * 0.5, ceilY, cx + spanW * 0.5, ceilY, {
     side: 'above', color: tp.ink, hatchColor: tp.hatch, depth: 10, spacing: 8
@@ -242,7 +250,7 @@ function drawDiagramPulley(ctx, rect, state, tp, lPal, { compact = false, hideHe
   minY = Math.min(minY, dRig.effortHandle.y - 0.35);
 
   const midX = (minX + maxX) * 0.5;
-  const availW = Math.max(120, rect.w * (state.mode2SubView === '2B' ? 0.62 : 0.78));
+  const availW = Math.max(120, rect.w * (isPulley2B ? 0.62 : 0.78));
   const availH = Math.max(150, rect.h * 0.74);
   const scaleX = availW / Math.max(0.8, maxX - minX);
   const scaleY = availH / Math.max(1.2, dRig.ceilY - minY);
@@ -401,20 +409,32 @@ function drawDiagramPulley(ctx, rect, state, tp, lPal, { compact = false, hideHe
   }
 
   // Displacement comparison strip on right for 2B
-  if (state.mode2SubView === '2B') {
+  if (isPulley2B) {
     const rx = rect.x + rect.w - 64;
     const by = rect.y + rect.h * 0.78;
     const maxBar = Math.min(120, rect.h * 0.42);
-    const wH = maxBar / Math.max(1, sol.strandCount);
+    const dispRatio = Math.max(1, sol.ima || sol.strandCount);
+    const wH = maxBar / dispRatio;
     drawTikzDimensionLine(ctx, rx - 24, by, rx - 24, by - wH, { color: tp.v });
     pushLabel(q, 's_W', rx - 24, by + 12, { tp, lPal, color: tp.v, fontSize: 10 });
     drawTikzDimensionLine(ctx, rx + 8, by, rx + 8, by - maxBar, { color: tp.f });
-    pushLabel(q, `s_E=${sol.strandCount}s_W`, rx + 8, by + 12, { tp, lPal, color: tp.f, fontSize: 10 });
+    pushLabel(q, `s_E=${dispRatio.toFixed(1)}s_W`, rx + 8, by + 12, { tp, lPal, color: tp.f, fontSize: 10 });
   }
 
   if (!hideHeader) {
-    const title = sol.pulleyType === 'fixed' ? 'รอกเดี่ยวตายตัว' : (sol.pulleyType === 'movable' ? 'รอกเดี่ยวเคลื่อนที่' : `รอกพวง ${sol.strandCount} เส้น`);
-    pushLabel(q, `${title}  •  IMA = ${sol.ima}  •  η = ${sol.efficiencyPct.toFixed(1)}%`, cx, rect.y + 18, {
+    const pType = sol.pulleyType || sol.subtype;
+    const title = pType === 'fixed'
+      ? 'รอกเดี่ยวตายตัว'
+      : pType === 'movable'
+        ? 'รอกเดี่ยวเคลื่อนที่'
+        : pType === 'weston'
+          ? 'รอกต่างรัศมี (Weston)'
+          : pType === 'system1'
+            ? `รอกพวงระบบที่ 1 (${sol.count} ตัว)`
+            : pType === 'system3'
+              ? `รอกพวงระบบที่ 3 (${sol.count} ตัว)`
+              : `รอกพวงระบบที่ 2 (${sol.strandCount} เส้น)`;
+    pushLabel(q, `${title}  •  IMA = ${sol.ima.toFixed(sol.ima % 1 === 0 ? 0 : 2)}  •  η = ${sol.efficiencyPct.toFixed(1)}%`, cx, rect.y + 18, {
       tp, lPal, color: tp.accent, fontSize: compact ? 10.5 : 12, weight: '700'
     });
   }
@@ -430,8 +450,14 @@ function drawDiagramInclineWedge(ctx, rect, state, tp, lPal, { compact = false, 
 
   if (!isWedge) {
     const ev = evaluateInclineAt(state.progress3 ?? 0.35, {
-      loadMassKg: state.inclineMassKg, inclineDeg: state.inclineDeg,
-      rampLengthM: state.rampLengthM, muS: state.inclineMuS, muK: state.inclineMuK, g: state.g
+      loadMassKg: state.inclineMassKg,
+      inclineDeg: state.inclineDeg,
+      rampLengthM: state.rampLengthM,
+      pullMode: state.inclinePullMode,
+      pullAngleDeg: state.inclinePullAngleDeg,
+      muS: state.inclineMuS,
+      muK: state.inclineMuK,
+      g: state.g
     });
     const sol = ev.solution;
     const th = sol.thetaRad;
@@ -481,11 +507,20 @@ function drawDiagramInclineWedge(ctx, rect, state, tp, lPal, { compact = false, 
     drawTikzMassBlock(ctx, 0, 0, bw, bh, { fill: tp.woodFill, stroke: tp.ink, lineWidth: 1.7 });
     ctx.restore();
 
-    // Effort E parallel up slope
-    drawTikzStealthArrow(ctx, cx + bw * 0.5 * ux, cy + bw * 0.5 * uy, cx + (bw * 0.5 + 54) * ux, cy + (bw * 0.5 + 54) * uy, {
+    // Effort E along true pull direction (parallel / horizontal / angled)
+    const beta = (sol.pullAngleDeg || 0) * DEG2RAD;
+    const eUx = sol.pullMode === 'horizontal'
+      ? 1
+      : (sol.pullMode === 'angled' ? Math.cos(th + beta) : ux);
+    const eUy = sol.pullMode === 'horizontal'
+      ? 0
+      : (sol.pullMode === 'angled' ? -Math.sin(th + beta) : uy);
+    const eStartX = sol.pullMode === 'horizontal' ? cx - bw * 0.5 * ux : cx + bw * 0.5 * ux;
+    const eStartY = sol.pullMode === 'horizontal' ? cy - bw * 0.5 * uy : cy + bw * 0.5 * uy;
+    drawTikzStealthArrow(ctx, eStartX, eStartY, eStartX + 54 * eUx, eStartY + 54 * eUy, {
       color: tp.f, lineWidth: 2.3, originDot: true
     });
-    pushLabel(q, (!sol.selfLocking && Number.isFinite(sol.effortMoveN)) ? `E = ${sol.effortMoveN.toFixed(0)} N` : 'ล็อกตัวเชิงกล', cx + (bw * 0.5 + 66) * ux, cy + (bw * 0.5 + 66) * uy - 6, {
+    pushLabel(q, (!sol.selfLocking && Number.isFinite(sol.effortMoveN)) ? `E = ${sol.effortMoveN.toFixed(0)} N` : 'ล็อกตัวเชิงกล', eStartX + 66 * eUx, eStartY + 66 * eUy - 6, {
       tp, lPal, color: tp.f, fontSize: 11, weight: '700'
     });
 
@@ -523,13 +558,17 @@ function drawDiagramInclineWedge(ctx, rect, state, tp, lPal, { compact = false, 
 
   const wedgeH = clamp(sol.lengthM * 165, 92, rect.h * 0.46);
   const halfW = clamp(sol.thicknessM * 165, 22, 54);
-  const tipY = rect.y + rect.h * 0.54 + ev.progress * 34;
+  const blockH = 80;
+  const blockTopY = floorY - blockH;
+  const tipY = blockTopY + 12 + ev.progress * Math.min(46, wedgeH * 0.48);
   const topY = tipY - wedgeH;
-  const spread = 8 + ev.progress * halfW * 0.65;
+  // Flush contact: spread equals wedge half-width at block top contact height
+  const contactFrac = clamp((tipY - blockTopY) / Math.max(1, wedgeH), 0, 1);
+  const spread = halfW * contactFrac;
 
   // Split blocks
-  drawTikzMassBlock(ctx, cx - spread - 42, floorY - 40, 74, 80, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
-  drawTikzMassBlock(ctx, cx + spread + 42, floorY - 40, 74, 80, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+  drawTikzMassBlock(ctx, cx - spread - 37, floorY - blockH * 0.5, 74, blockH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+  drawTikzMassBlock(ctx, cx + spread + 37, floorY - blockH * 0.5, 74, blockH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
 
   // Wedge triangle
   ctx.save();
@@ -628,8 +667,8 @@ function drawDiagramWheelScrew(ctx, rect, state, tp, lPal, { compact = false, hi
 
     if (state.showFBD) {
       drawTikzStealthArrow(ctx, cx - rpx, loadY + 26, cx - rpx, loadY + 62, { color: tp.mg, lineWidth: 2.0, originDot: true });
-      drawTikzStealthArrow(ctx, cx - rpx, cy + 8, cx - rpx, cy + 40, { color: tp.n, lineWidth: 2.0, originDot: true });
-      pushLabel(q, 'T', cx - rpx - 12, cy + 28, { tp, lPal, color: tp.n, align: 'right', fontSize: 10.5 });
+      drawTikzStealthArrow(ctx, cx - rpx, loadY - 2, cx - rpx, loadY - 34, { color: tp.n, lineWidth: 2.0, originDot: true });
+      pushLabel(q, 'T', cx - rpx - 12, loadY - 18, { tp, lPal, color: tp.n, align: 'right', fontSize: 10.5 });
       drawTikzTorqueArc(ctx, cx, cy, rpx + 18, { dir: 'cw', color: tp.f, lineWidth: 1.6 });
     }
 
@@ -760,8 +799,9 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
     const type = st.stage.type;
     if (type === 'wheel') {
       const wy = sy(st.geom.standY);
-      drawTikzPulley(ctx, cx, wy, st.geom.R * sc, { color: tp.ink, fill: tp.blockAltFill, groove: false });
-      drawTikzPulley(ctx, cx, wy, st.geom.rPx * sc, { color: tp.ink, fill: tp.woodFill, groove: false });
+      const sbProg = state.sandboxProgress ?? 0.35;
+      drawTikzPulley(ctx, cx, wy, st.geom.R * sc, { color: tp.ink, fill: tp.blockAltFill, groove: false, spokeAngle: -sbProg * Math.PI * 2 });
+      drawTikzPulley(ctx, cx, wy, st.geom.rPx * sc, { color: tp.ink, fill: tp.woodFill, groove: false, spokeAngle: -sbProg * Math.PI * 2 });
       // Effort rope hanging vertically tangent from left rim of large wheel
       if (st.geom.effortStart) {
         ctx.save();
@@ -774,9 +814,25 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
         ctx.restore();
       }
     } else if (type === 'pulley') {
-      const topY = sy(st.geom.topY);
-      const botY = sy(st.geom.botY);
-      // Internal load-bearing strands matching exact IMA / strand count
+      const botY = sy(st.geom.lowerBotY ?? st.geom.botY);
+      // Upper & lower tandem block straps
+      ctx.save();
+      ctx.strokeStyle = tp.ink;
+      ctx.lineWidth = 2.0;
+      if (st.geom.upperStrap) {
+        ctx.beginPath();
+        ctx.moveTo(sx(st.geom.upperStrap.x), sy(st.geom.upperStrap.yTop));
+        ctx.lineTo(sx(st.geom.upperStrap.x), sy(st.geom.upperStrap.yBot));
+        ctx.stroke();
+      }
+      if (st.geom.lowerStrap) {
+        ctx.beginPath();
+        ctx.moveTo(sx(st.geom.lowerStrap.x), sy(st.geom.lowerStrap.yTop));
+        ctx.lineTo(sx(st.geom.lowerStrap.x), sy(st.geom.lowerStrap.yBot));
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Exact external tangent rope segments
       ctx.save();
       ctx.strokeStyle = tp.ek;
       ctx.lineWidth = 1.9;
@@ -787,22 +843,34 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
         ctx.stroke();
       }
       ctx.restore();
-      // Upper fixed & lower movable sheaves
-      for (const sh of (st.geom.topSheaves || [{ x: st.sx, y: st.geom.topY, r: st.geom.sheaveR }])) {
-        drawTikzPulley(ctx, sx(sh.x), sy(sh.y), Math.max(6, sh.r * sc), { color: tp.ink, fill: tp.woodFill, bracket: 'top', bracketLen: Math.max(8, sy(sh.y) - ceilY) });
+      // Upper fixed & lower movable stepped tandem sheaves
+      for (const sh of (st.geom.topSheaves || [])) {
+        drawTikzPulley(ctx, sx(sh.x), sy(sh.y), Math.max(5, sh.r * sc), { color: tp.ink, fill: tp.woodFill, bracket: 'none' });
       }
-      for (const sh of (st.geom.botSheaves || [{ x: st.sx, y: st.geom.botY, r: st.geom.sheaveR }])) {
-        drawTikzPulley(ctx, sx(sh.x), sy(sh.y), Math.max(6, sh.r * sc), { color: tp.ink, fill: tp.woodFill, bracket: 'bottom', bracketLen: 0 });
+      for (const sh of (st.geom.botSheaves || [])) {
+        drawTikzPulley(ctx, sx(sh.x), sy(sh.y), Math.max(5, sh.r * sc), { color: tp.ink, fill: tp.woodFill, bracket: 'none' });
       }
-      // Steel U-bracket & hook from movable pulley axle down to outAnchor (zero cable through wheel!)
+      // Circular rope wrap arcs on each sheave
       ctx.save();
-      ctx.strokeStyle = tp.ink;
+      ctx.strokeStyle = tp.ek;
       ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(cx, botY);
-      ctx.lineTo(cx, sy(st.outAnchor.y));
-      ctx.stroke();
+      for (const w of (st.geom.wraps || [])) {
+        ctx.beginPath();
+        ctx.arc(sx(w.cx), sy(w.cy), Math.max(5, w.r * sc), w.startAngle, w.endAngle, false);
+        ctx.stroke();
+      }
       ctx.restore();
+      if (st.geom.becket) {
+        ctx.save();
+        ctx.fillStyle = tp.bg;
+        ctx.strokeStyle = tp.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(sx(st.geom.becket.x), sy(st.geom.becket.y), 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
       if (state.showFBD) {
         const upLen = Math.max(24, 34 * scY);
         drawTikzStealthArrow(ctx, cx - 18 * sc, botY - 8 * sc, cx - 18 * sc, botY - 8 * sc - upLen, { color: tp.n, lineWidth: 2.0, originDot: true });
@@ -818,11 +886,34 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
       const x1 = sx(st.geom.x0 + st.geom.rampLen * Math.cos(st.geom.th));
       const y1 = sy(st.geom.y0 - st.geom.rampLen * Math.sin(st.geom.th));
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Animated load crate sliding along ramp
+      ctx.save();
+      ctx.translate(sx(st.inAnchor.x), sy(st.inAnchor.y));
+      ctx.rotate(-st.geom.th);
+      drawTikzMassBlock(ctx, 0, 0, 26 * sc, 18 * sc, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+      ctx.restore();
     } else if (type === 'wedge') {
+      const hw = (st.geom.halfW || 22) * sc;
+      const topY = sy(st.geom.wedgeTopY ?? (layout.floorY - 92));
+      const tipY = sy(st.geom.wedgeTipY ?? (layout.floorY - 18));
+      const spPx = (st.geom.spreadPx || 0) * sc;
+      const bW = 24 * sc;
+      const bH = 52 * sc;
+      drawTikzMassBlock(ctx, cx - spPx - bW * 0.5, floorY - bH * 0.5, bW, bH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
+      drawTikzMassBlock(ctx, cx + spPx + bW * 0.5, floorY - bH * 0.5, bW, bH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
       ctx.fillStyle = tp.blockAltFill; ctx.strokeStyle = tp.ink; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(cx - 22 * sc, sy(layout.floorY - 92)); ctx.lineTo(cx + 22 * sc, sy(layout.floorY - 92)); ctx.lineTo(cx, sy(layout.floorY - 18)); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - hw, topY); ctx.lineTo(cx + hw, topY); ctx.lineTo(cx, tipY); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else {
-      drawTikzMassBlock(ctx, cx, sy(layout.floorY - 56), 34 * sc, 72 * sc, { fill: tp.blockAltFill, stroke: tp.ink, comDot: false });
+      // screw: animated shaft lift matching outAnchor.y
+      const sTop = sy(st.outAnchor.y);
+      drawTikzMassBlock(ctx, cx, floorY - 16 * sc, 42 * sc, 32 * sc, { fill: tp.blockFill, stroke: tp.ink, comDot: false });
+      ctx.save();
+      ctx.fillStyle = tp.blockAltFill;
+      ctx.strokeStyle = tp.ink;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(cx - 10 * sc, sTop, 20 * sc, Math.max(12, floorY - 32 * sc - sTop));
+      ctx.strokeRect(cx - 10 * sc, sTop, 20 * sc, Math.max(12, floorY - 32 * sc - sTop));
+      ctx.restore();
     }
     pushLabel(q, `${st.labelText} (IMA ${st.res.ima.toFixed(1)})`, cx, ceilY - 16, { tp, lPal, color: tp.ink, fontSize: compact ? 8.8 : 10.2, weight: '600' });
   }
@@ -879,28 +970,39 @@ function drawDiagramSandbox(ctx, rect, state, tp, lPal, { compact = false, hideH
     }
   }
 
-  // Input E arrow & Output load W block (suspended directly from movable pulley axle hook!)
+  // Input E arrow & Output load W block (mounted on ramp carriage when last stage is inclined!)
   const first = layout.stages[0];
   if (first) {
-    drawTikzStealthArrow(ctx, sx(first.inAnchor.x), sy(first.inAnchor.y), sx(first.inAnchor.x), sy(first.inAnchor.y) + 38, { color: tp.f, lineWidth: 2.3, originDot: true });
-    pushLabel(q, `E=${Number.isFinite(chainRes.effortTotalN) ? chainRes.effortTotalN.toFixed(0) : '∞'}N`, sx(first.inAnchor.x) - 10, sy(first.inAnchor.y) + 32, { tp, lPal, color: tp.f, align: 'right', fontSize: 10, weight: '700' });
+    const eX0 = sx(first.inAnchor.x);
+    const eY0 = sy(first.inAnchor.y);
+    let eDx = 0;
+    let eDy = 38;
+    if (first.stage.type === 'inclined') {
+      const th1 = first.geom.th || 0.46;
+      eDx = Math.cos(th1) * 38;
+      eDy = -Math.sin(th1) * 38;
+    }
+    drawTikzStealthArrow(ctx, eX0, eY0, eX0 + eDx, eY0 + eDy, { color: tp.f, lineWidth: 2.3, originDot: true });
+    pushLabel(q, `E=${Number.isFinite(chainRes.effortTotalN) ? chainRes.effortTotalN.toFixed(0) : '∞'}N`, eX0 + eDx - 10, eY0 + eDy - 6, { tp, lPal, color: tp.f, align: 'right', fontSize: 10, weight: '700' });
   }
   const lx = sx(layout.loadBox.x);
   const ly = sy(layout.loadBox.y);
   const boxW = Math.max(36, 48 * sc);
   const boxH = Math.max(24, 30 * sc);
   const last = layout.stages[layout.stages.length - 1];
-  if (last) {
-    ctx.save();
-    ctx.strokeStyle = tp.ink;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(sx(last.outAnchor.x), sy(last.outAnchor.y));
-    ctx.lineTo(lx, ly - boxH * 0.5);
-    ctx.stroke();
-    ctx.restore();
+  if (!layout.loadBox.onRamp) {
+    if (last) {
+      ctx.save();
+      ctx.strokeStyle = tp.ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(sx(last.outAnchor.x), sy(last.outAnchor.y));
+      ctx.lineTo(lx, ly - boxH * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawTikzMassBlock(ctx, lx, ly, boxW, boxH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
   }
-  drawTikzMassBlock(ctx, lx, ly, boxW, boxH, { fill: tp.woodFill, stroke: tp.ink, comDot: false });
   pushLabel(q, 'W', lx, ly, { tp, lPal, color: tp.mg, fontSize: 11, weight: '700' });
   if (state.showFBD) {
     drawTikzStealthArrow(ctx, lx, ly + 15, lx, ly + 48, { color: tp.mg, lineWidth: 2.1, originDot: true });
