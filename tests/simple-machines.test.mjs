@@ -655,7 +655,7 @@ test('Hygiene: Zero Emoji, Zero CDN, Zero Banned Acronyms, thin main.css, Night-
   assert.equal(/W_in|W_out|W_loss|phi_s/.test(html.replace(/data-latex="[^"]*"/g, '')), false, 'Zero raw underscores in visible HTML');
 
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v24'/);
+  assert.match(sw, /CACHE_NAME\s*=\s*'simple-machines-v25'/);
   assert.match(sw, /physics-compound\.js/);
   assert.match(sw, /mode5-sandbox\.js/);
 
@@ -701,7 +701,7 @@ test('Golden UX v19: Glossary terms, Mission Solve Lock, Progressive Disclosure 
     const src = fs.readFileSync(f, 'utf8');
     const relImports = [...src.matchAll(/from\s+['"](\.\.?\/(?:core\/|render\/)?[a-z0-9\-]+\.js(?:\?v=\d+)?)['"]/gi)];
     for (const m of relImports) {
-      assert.ok(m[1].endsWith('?v=24'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
+      assert.ok(m[1].endsWith('?v=25'), `Split/stale import ${m[1]} in ${path.relative(ROOT, f)}`);
     }
   }
   // Zero pre-satisfied missions at initialState (0/8)
