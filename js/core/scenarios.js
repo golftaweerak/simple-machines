@@ -3,11 +3,11 @@
  * Supports ALL 6 single machines (lever, pulley, inclined, wheel, wedge, screw) + Sandbox!
  */
 
-import { solveLever } from './physics-lever.js?v=31';
-import { solvePulley } from './physics-pulley.js?v=31';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=31';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=31';
-import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=31';
+import { solveLever } from './physics-lever.js?v=32';
+import { solvePulley } from './physics-pulley.js?v=32';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=32';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=32';
+import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=32';
 
 export const SM_BRIDGE_SCHEMA = {
   defaultSub: '1A',
