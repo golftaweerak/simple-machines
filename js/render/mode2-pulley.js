@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=37';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=37';
-import { renderPulleyLab3D } from './pbr-lab-engine.js?v=37';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=38';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=38';
+import { renderPulleyLab3D } from './pbr-lab-engine.js?v=38';
 
 export function renderMode2Pulley(ctx, rect, state, cam, { isDark = true, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);
