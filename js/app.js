@@ -5,10 +5,10 @@
  * Zero-Idle-GPU on-demand rAF, High-DPR safe WebGL2 + TikZ 2D, Clean White 2x PNG Export.
  */
 
-import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=39';
-import { solvePulley } from './core/physics-pulley.js?v=39';
-import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=39';
-import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=39';
+import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=40';
+import { solvePulley } from './core/physics-pulley.js?v=40';
+import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=40';
+import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=40';
 import {
   MACHINE_TYPES,
   COMPOUND_PRESETS,
@@ -18,15 +18,15 @@ import {
   evaluateChecklistMission,
   serializeSandboxStages,
   parseSandboxStages
-} from './core/physics-compound.js?v=39';
-import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=39';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=39';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=39';
-import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=11';
-import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=11';
-import { parseSimBridgeParams } from '../share/sim-bridge.js?v=11';
-import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=11';
-import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=11';
+} from './core/physics-compound.js?v=40';
+import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=40';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=40';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=40';
+import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=12';
+import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=12';
+import { parseSimBridgeParams } from '../share/sim-bridge.js?v=12';
+import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=12';
+import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=12';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -35,17 +35,17 @@ import {
   isMissionAssisted,
   recordSimInteract,
   bindSimInteractListeners
-} from '../share/sim-gamification.js?v=11';
-import { renderMode1Lever } from './render/mode1-lever.js?v=39';
-import { renderMode2Pulley } from './render/mode2-pulley.js?v=39';
-import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=39';
-import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=39';
-import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=39';
-import { renderModeDiagram2D } from './render/diagram-2d.js?v=39';
-import { renderMiniChart } from './render/mini-chart.js?v=39';
-import { renderLiveCharts } from './render/charts.js?v=39';
-import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=39';
-import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=11';
+} from '../share/sim-gamification.js?v=12';
+import { renderMode1Lever } from './render/mode1-lever.js?v=40';
+import { renderMode2Pulley } from './render/mode2-pulley.js?v=40';
+import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=40';
+import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=40';
+import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=40';
+import { renderModeDiagram2D } from './render/diagram-2d.js?v=40';
+import { renderMiniChart } from './render/mini-chart.js?v=40';
+import { renderLiveCharts } from './render/charts.js?v=40';
+import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=40';
+import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=12';
 
 const TIP_KEY = 'sm_tip_dismissed_v18';
 const MISSIONS_DONE_KEY = 'sm_missions_done_v18';
@@ -512,7 +512,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
       ctx.stroke();
       ctx.restore();
 
-      drawCleanLabel(ctx, '3 มิติ', r3d.x + r3d.w - 14, r3d.y + r3d.h - 14, r3d, { isDark, align: 'right', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal });
+      drawCleanLabel(ctx, 'จำลอง', r3d.x + r3d.w - 14, r3d.y + r3d.h - 14, r3d, { isDark, align: 'right', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal });
       drawCleanLabel(ctx, 'Diagram', rDiag.x + 14, rDiag.y + rDiag.h - 14, rDiag, { isDark, align: 'left', tier: 'secondary', fontSize: 10.5, weight: '700', palette: pal });
     } else {
       last3dPaneRect = rect;
@@ -1267,7 +1267,15 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('smResetBtn')?.addEventListener('click', () => {
     setPlaying(false);
     clearMissionAssisted(LAB_KEY);
-    Object.assign(state, structuredClone(DEFAULT_STATE), { activeMode: state.activeMode, viewMode: state.viewMode, showFBD: state.showFBD, g: state.g });
+    Object.assign(state, structuredClone(DEFAULT_STATE), {
+      activeMode: state.activeMode,
+      leverSub: state.leverSub,
+      pulleySub: state.pulleySub,
+      sandboxSub: state.sandboxSub,
+      viewMode: state.viewMode,
+      showFBD: state.showFBD,
+      g: state.g
+    });
     syncSandboxSerialized(state); syncControlsFromState(); renderSandboxUI(); renderLeverLoadsList();
     renderQuickControls(); updateHudAndReadouts(); drawCurrent();
   });
