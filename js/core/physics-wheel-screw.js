@@ -4,7 +4,7 @@
  * Accepts both v2 params (pitchMm, wheelLoadMassKg) and legacy shorthand (pitchM, loadN, mu).
  */
 
-import { G_DEFAULT, RAD2DEG, clampNum, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=10';
+import { G_DEFAULT, RAD2DEG, clampNum, normalizeGravity } from '../../share/realworld/physics-solvers.js?v=11';
 
 export function solveWheelAxle(params = {}, overrideLoadN = null, overrideOutputDispM = null) {
   const g = normalizeGravity(params.g, G_DEFAULT);

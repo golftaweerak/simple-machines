@@ -5,11 +5,11 @@
  * snap-joint disconnect handling, topologically invariant bench layout, and 4 checklist missions.
  */
 
-import { G_DEFAULT, clampNum, normalizeGravity, computeExternalTangent2D } from '../../share/realworld/physics-solvers.js?v=10';
-import { solveLever } from './physics-lever.js?v=38';
-import { solvePulley } from './physics-pulley.js?v=38';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=38';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=38';
+import { G_DEFAULT, clampNum, normalizeGravity, computeExternalTangent2D } from '../../share/realworld/physics-solvers.js?v=11';
+import { solveLever } from './physics-lever.js?v=39';
+import { solvePulley } from './physics-pulley.js?v=39';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=39';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=39';
 
 export const MACHINE_TYPES = Object.freeze([
   { id: 'lever', nameTh: 'คานและโมเมนต์', shortTh: 'คาน', nameEn: 'Lever & Torque' },

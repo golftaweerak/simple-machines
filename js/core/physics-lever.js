@@ -12,7 +12,7 @@ import {
   clampNum,
   normalizeGravity,
   resolveSupportType
-} from '../../share/realworld/physics-solvers.js?v=10';
+} from '../../share/realworld/physics-solvers.js?v=11';
 
 export const PIVOT_RADIUS_M = 0.08;
 

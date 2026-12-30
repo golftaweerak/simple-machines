@@ -5,7 +5,7 @@
  * ZERO roundRect() calls anywhere.
  */
 
-import { flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
+import { flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=11';
 import {
   getTikzPalette,
   drawTikzHatchedSurface,
@@ -18,13 +18,13 @@ import {
   drawTikzPulley,
   drawTikzTorqueArc,
   computeExternalTangent2D
-} from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=38';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=38';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=38';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=38';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=38';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=38';
+} from '../../share/realworld/tikz-diagram-core.js?v=11';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=39';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=39';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=39';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=39';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=39';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=39';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;

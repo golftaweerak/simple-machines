@@ -10,9 +10,9 @@
   <title>เครื่องกลอย่างง่าย — Simple Machines 3D Lab</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
-  <link rel="stylesheet" href="./share/aurora-shell.css?v=10">
-  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=10">
-  <link rel="stylesheet" href="styles/main.css?v=38">
+  <link rel="stylesheet" href="./share/aurora-shell.css?v=11">
+  <link rel="stylesheet" href="./share/physics-lab-shell.css?v=11">
+  <link rel="stylesheet" href="styles/main.css?v=39">
 </head>
 
 <body class="pl-stage-view">
@@ -155,19 +155,22 @@
     <div class="gg-aurora-surface">
       <div class="gg-aurora-glow" aria-hidden="true"></div>
       <div class="gg-sidebar-header">
-        <h2 class="gg-sidebar-title">ควบคุมการทดลอง</h2>
+        <h2 class="gg-sidebar-title">
+          <svg class="gg-svg-icon gg-anim-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
+          <span>ควบคุมการทดลอง</span>
+        </h2>
         <button type="button" id="ggSidebarCloseBtn" class="gg-icon-btn" aria-label="ปิดแผงควบคุม">
           <svg class="gg-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
         </button>
       </div>
+            <div class="pl-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
+                <button type="button" class="pl-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
+                <button type="button" class="pl-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
+                <button type="button" class="pl-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
+              </div>
       <div class="gg-sidebar-body">
-        <div class="pl-sb-tabs" role="tablist" aria-label="แท็บย่อยแผงควบคุม">
-          <button type="button" class="pl-sb-tab is-active" data-sb-tab="params" role="tab" aria-selected="true">ตัวแปร</button>
-          <button type="button" class="pl-sb-tab" data-sb-tab="discover" role="tab" aria-selected="false">ภารกิจ</button>
-          <button type="button" class="pl-sb-tab" data-sb-tab="layers" role="tab" aria-selected="false">แสดงผล</button>
-        </div>
 
         <div class="pl-sb-pane" data-sb-pane="params">
           <label class="pl-show-all-row" for="chkShowAllParams">
@@ -237,7 +240,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam1" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 2. Pulley Systems (All 6 Subtypes) -->
@@ -280,7 +282,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam2" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 3. Inclined Plane (3 Pull Modes) -->
@@ -321,7 +322,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam3" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 4. Wheel & Axle -->
@@ -348,7 +348,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam4" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 5. Wedge -->
@@ -379,7 +378,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam3B" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 6. Screw Jack -->
@@ -415,7 +413,6 @@
                 </div>
               </div>
             </details>
-            <button type="button" class="pl-mini-btn" id="btnResetCam4B" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
 
           <!-- 7. Sandbox: Compound Machine Builder -->
@@ -445,7 +442,6 @@
               <select id="selChecklistMission" class="pl-select"></select>
               <div id="smChecklistResult" class="pl-field-hint"></div>
             </div>
-            <button type="button" class="pl-mini-btn" id="btnResetCamSB" data-webgl-only>รีเซ็ตมุมกล้อง 3 มิติ</button>
           </div>
         </div>
 
@@ -505,6 +501,8 @@
           <button type="button" class="pl-chip-btn" id="smViewDiagramBtn" data-view-mode="diagram" aria-pressed="false">Diagram</button>
           <button type="button" class="pl-chip-btn" id="smViewCompareBtn" data-view-mode="compare" aria-pressed="false">เทียบคู่</button>
           <span class="pl-sep" aria-hidden="true"></span>
+          <button type="button" class="pl-chip-btn" id="btnResetCam" data-webgl-only title="รีเซ็ตมุมกล้อง 3 มิติ">รีเซ็ตกล้อง</button>
+          <span class="pl-sep" aria-hidden="true"></span>
           <button type="button" class="pl-chip-btn" id="smFbdBtn" aria-pressed="false" title="เปิดหรือปิดแผนภาพแรงอิสระ (FBD)">FBD</button>
           <span class="pl-sep" aria-hidden="true"></span>
           <button type="button" class="pl-chip-btn" id="smDisplayBtn" aria-expanded="false" aria-controls="smDisplayPopover">แสดงผล</button>
@@ -545,7 +543,7 @@
         <div class="pl-quick-bar" id="smQuickBar" role="region" aria-label="ปรับตัวแปรด่วน"></div>
       </div>
 
-      <aside class="pl-mini-chart" id="smMiniChartCard" aria-label="กราฟงานสดคู่ภาพจำลอง">
+      <aside class="pl-mini-chart" id="smMiniChartCard" aria-label="กราฟงานคู่ภาพจำลอง">
         <div class="pl-mini-chart-head">
           <div class="pl-mini-tabs" role="tablist" aria-label="สลับมุมมองกราฟจิ๋ว">
             <button type="button" class="pl-mini-tab is-active" id="smMiniTabBars" data-mini-view="bars" role="tab" aria-selected="true">แท่งงาน</button>
@@ -577,7 +575,7 @@
       </div>
     </div>
 
-    <section id="panelCharts" class="pl-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูลสด">
+    <section id="panelCharts" class="pl-charts-panel" hidden aria-label="กราฟวิเคราะห์ข้อมูล">
       <div class="pl-charts-header">
         <div class="pl-charts-header-row">
           <h2>กราฟวิเคราะห์เครื่องกลอย่างง่าย</h2>
@@ -587,7 +585,7 @@
       </div>
       <div class="pl-chart-grid">
         <article class="pl-chart-card pl-chart-card-wide">
-          <h2>กราฟแท่งเปรียบเทียบงานสด (<span data-latex="W_{\mathrm{in}}">Win</span> • <span data-latex="W_{\mathrm{out}}">Wout</span> • <span data-latex="W_{\mathrm{loss}}">Wloss</span>)</h2>
+          <h2>กราฟแท่งเปรียบเทียบงาน (<span data-latex="W_{\mathrm{in}}">Win</span> • <span data-latex="W_{\mathrm{out}}">Wout</span> • <span data-latex="W_{\mathrm{loss}}">Wloss</span>)</h2>
           <div class="chart-formula" data-latex="W_{\mathrm{in}} = W_{\mathrm{out}} + W_{\mathrm{loss}},\quad \eta = \frac{W_{\mathrm{out}}}{W_{\mathrm{in}}}\times 100\%">Win = Wout + Wloss, η = (Wout / Win)×100%</div>
           <p>เส้นประอ้างอิงงานที่ป้อน 100% พร้อมค่าการได้เปรียบเชิงกล <span data-latex="\mathrm{IMA}">IMA</span> และ <span data-latex="\mathrm{AMA}">AMA</span></p>
           <canvas id="smChartWorkBalance" class="pl-chart-canvas"></canvas>
@@ -672,8 +670,8 @@
   </dialog>
 
   <script type="module">
-    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=10';
-    import { initSimpleMachinesApp } from './js/app.js?v=38';
+    import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=11';
+    import { initSimpleMachinesApp } from './js/app.js?v=39';
     initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="smTermPopover" role="dialog" aria-modal="false" hidden>
