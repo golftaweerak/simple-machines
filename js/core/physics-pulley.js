@@ -11,7 +11,7 @@ import {
   clampNum,
   normalizeGravity,
   computeExternalTangent2D
-} from '../../share/realworld/physics-solvers.js?v=12';
+} from '../../share/realworld/physics-solvers.js?v=13';
 
 export const PULLEY_SUBTYPES = Object.freeze([
   { id: 'fixed', nameTh: 'รอกเดี่ยวตายตัว', imaFormula: 'IMA = 1' },

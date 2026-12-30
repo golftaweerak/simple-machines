@@ -1,6 +1,6 @@
 /**
  * Simple Machines 3D PBR Lab Engine (Zero-Regression Flagship v2)
- * Uses shared GGieSimulations/share/realworld/physics-lab-core.js?v=12:
+ * Uses shared GGieSimulations/share/realworld/physics-lab-core.js?v=13:
  *   - High-DPR safe blitWebGLToCanvas via compositeRetinaWebGL
  *   - Lever: Knife-Edge (Class 1, Ry > 0) OR Pinned Clevis Hinge (Class 2/3 or Ry <= 0)
  *   - Elevated pivot (+0.48) keeping hanging brass mass W strictly >= 0.50 above rail
@@ -9,7 +9,7 @@
  */
 
 import * as THREE from '../../share/vendor/three.module.min.js';
-import { clamp } from '../../share/realworld/diorama-core.js?v=12';
+import { clamp } from '../../share/realworld/diorama-core.js?v=13';
 import {
   getPhysicsRenderer,
   getPhysicsStudioEnvMap,
@@ -32,8 +32,8 @@ import {
   projectVec3D,
   disposeThreeScene,
   registerPhysicsSceneDisposer
-} from '../../share/realworld/physics-lab-core.js?v=12';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=40';
+} from '../../share/realworld/physics-lab-core.js?v=13';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=41';
 
 const DEG2RAD = Math.PI / 180;
 

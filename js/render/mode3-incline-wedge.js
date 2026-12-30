@@ -3,11 +3,11 @@
  * ZERO roundRect() calls.
  */
 
-import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=12';
-import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=12';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=40';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=40';
-import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=40';
+import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
+import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=13';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=41';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=41';
+import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=41';
 
 export function renderMode3InclineWedge(ctx, rect, state, cam, { isDark = true, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);

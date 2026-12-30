@@ -11,7 +11,7 @@ import {
   clampNum,
   normalizeGravity,
   solveCoulombFriction
-} from '../../share/realworld/physics-solvers.js?v=12';
+} from '../../share/realworld/physics-solvers.js?v=13';
 
 export function solveInclinedPlane(params = {}, overrideLoadN = null, overrideOutputDispM = null) {
   const g = normalizeGravity(params.g, G_DEFAULT);
