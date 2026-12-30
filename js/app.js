@@ -5,10 +5,10 @@
  * Zero-Idle-GPU on-demand rAF, High-DPR safe WebGL2 + TikZ 2D, Clean White 2x PNG Export.
  */
 
-import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=32';
-import { solvePulley } from './core/physics-pulley.js?v=32';
-import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=32';
-import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=32';
+import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=33';
+import { solvePulley } from './core/physics-pulley.js?v=33';
+import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=33';
+import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=33';
 import {
   MACHINE_TYPES,
   COMPOUND_PRESETS,
@@ -18,14 +18,14 @@ import {
   evaluateChecklistMission,
   serializeSandboxStages,
   parseSandboxStages
-} from './core/physics-compound.js?v=32';
-import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=32';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=32';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=32';
+} from './core/physics-compound.js?v=33';
+import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=33';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=33';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=33';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=10';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=10';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=10';
-import { attachSharedLabControls, initPhysicsGoldenUx } from '../share/physics-lab-shell.js?v=10';
+import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=10';
 import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=10';
 import {
   registerLabMissions,
@@ -36,15 +36,15 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=10';
-import { renderMode1Lever } from './render/mode1-lever.js?v=32';
-import { renderMode2Pulley } from './render/mode2-pulley.js?v=32';
-import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=32';
-import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=32';
-import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=32';
-import { renderModeDiagram2D } from './render/diagram-2d.js?v=32';
-import { renderMiniChart } from './render/mini-chart.js?v=32';
-import { renderLiveCharts } from './render/charts.js?v=32';
-import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=32';
+import { renderMode1Lever } from './render/mode1-lever.js?v=33';
+import { renderMode2Pulley } from './render/mode2-pulley.js?v=33';
+import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=33';
+import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=33';
+import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=33';
+import { renderModeDiagram2D } from './render/diagram-2d.js?v=33';
+import { renderMiniChart } from './render/mini-chart.js?v=33';
+import { renderLiveCharts } from './render/charts.js?v=33';
+import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=33';
 import { drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=10';
 
 const TIP_KEY = 'sm_tip_dismissed_v18';
@@ -356,6 +356,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
     });
     if (exportPngBtn) exportPngBtn.hidden = state.viewMode === '3d';
     syncTouchPolicy();
+    syncCameraHintTip({ state });
   }
 
   function syncMiniChartUi() {
@@ -416,7 +417,12 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const topEl = document.querySelector('.pl-stage-top');
-    const topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
+    let topH = topEl ? Math.round(topEl.getBoundingClientRect().height + 14) : 54;
+    const fbNotice = document.getElementById('plWebglFallbackNotice');
+    if (fbNotice && !fbNotice.hidden) {
+      const fbBot = fbNotice.getBoundingClientRect().bottom - (panelStage ? panelStage.getBoundingClientRect().top : 0);
+      topH = Math.max(topH, Math.ceil(fbBot) + 8);
+    }
     metrics.topSafe = Math.max(48, topH);
     if (window.innerWidth <= 1099 && window.innerHeight >= 541 && document.body.classList.contains('gg-sidebar-open')) {
       metrics.bottomSafe = 8;
@@ -424,7 +430,14 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
       const dockEl = document.getElementById('smControlDock');
       const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight - 58;
       const stageBot = panelStage ? panelStage.getBoundingClientRect().bottom : window.innerHeight;
-      metrics.bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+      let bottomSafe = Math.max(58, Math.round(stageBot - dockTop) + 8);
+      if (missionHud && !missionHud.hidden) {
+        const mRect = missionHud.getBoundingClientRect();
+        if (mRect.height > 0) {
+          bottomSafe = Math.max(bottomSafe, Math.min(Math.round(h * 0.42), Math.ceil(stageBot - mRect.top) + 12));
+        }
+      }
+      metrics.bottomSafe = bottomSafe;
     }
     return metrics;
   }
@@ -981,7 +994,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
         missionAttempts = 0;
         missionHintViewed = false;
         missionSolvedExplain = '';
-        if (missionHud) missionHud.hidden = false;
+        if (missionHud) { missionHud.hidden = false; invalidateMetrics(); }
         setMechBarVisible(false);
         document.getElementById('smMissionHudHint').hidden = true;
         const expEl = document.getElementById('smMissionHudExplain');
@@ -1291,7 +1304,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
   document.getElementById('smTipCloseBtn')?.addEventListener('click', () => { if (tipEl) tipEl.hidden = true; try { localStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ } });
 
   // Mission HUD actions
-  document.getElementById('smMissionHudCloseBtn')?.addEventListener('click', () => { activeMissionId = null; if (missionHud) missionHud.hidden = true; });
+  document.getElementById('smMissionHudCloseBtn')?.addEventListener('click', () => { activeMissionId = null; if (missionHud) missionHud.hidden = true; invalidateMetrics(); drawCurrent(); });
   document.getElementById('smMissionHintBtn')?.addEventListener('click', () => {
     const h = document.getElementById('smMissionHudHint');
     if (h) h.hidden = !h.hidden;

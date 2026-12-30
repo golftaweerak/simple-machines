@@ -1,7 +1,7 @@
 importScripts('./share/sw-core.js');
 
 const CACHE_PREFIX = 'simple-machines-';
-const CACHE_NAME = 'simple-machines-v32';
+const CACHE_NAME = 'simple-machines-v33';
 
 self.GGieSwCore.initLabServiceWorker({
   cachePrefix: CACHE_PREFIX,

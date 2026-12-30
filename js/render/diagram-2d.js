@@ -19,12 +19,12 @@ import {
   drawTikzTorqueArc,
   computeExternalTangent2D
 } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=32';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=32';
-import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=32';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=32';
-import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=32';
-import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=32';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=33';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=33';
+import { computePulleyRigGeometry } from '../core/physics-pulley.js?v=33';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=33';
+import { evaluateWheelAxleAt, evaluateScrewJackAt } from '../core/physics-wheel-screw.js?v=33';
+import { solveCompoundChain, computeCompoundBenchLayout } from '../core/physics-compound.js?v=33';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const DEG2RAD = Math.PI / 180;
@@ -192,12 +192,12 @@ function drawDiagramLever(ctx, rect, state, tp, lPal, { compact = false, hideHea
     }
   }
 
-  // Dimension lines for d_W and d_E
-  const dimY = rect.y + rect.h * 0.80;
+  // Dimension lines for d_W and d_E (lifted cleanly above bottom-right แท่งงาน card even in ?embed=1)
+  const dimY = rect.y + rect.h * 0.66;
   drawTikzDimensionLine(ctx, Math.min(fx, wPt.x), dimY, Math.max(fx, wPt.x), dimY, { color: tp.p });
   pushLabel(q, `d_W = ${sol.dW.toFixed(2)} m`, (fx + wPt.x) * 0.5, dimY + 14, { tp, lPal, color: tp.p, fontSize: 10.5 });
 
-  const dimYE = dimY + 26;
+  const dimYE = dimY + 24;
   drawTikzDimensionLine(ctx, Math.min(fx, ePt.x), dimYE, Math.max(fx, ePt.x), dimYE, { color: tp.ek });
   pushLabel(q, `d_E = ${sol.dE.toFixed(2)} m`, (fx + ePt.x) * 0.5, dimYE + 14, { tp, lPal, color: tp.ek, fontSize: 10.5 });
 

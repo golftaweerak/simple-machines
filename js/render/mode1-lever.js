@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=10';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=10';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=32';
-import { evaluateLeverAt } from '../core/physics-lever.js?v=32';
-import { renderLeverLab3D } from './pbr-lab-engine.js?v=32';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=33';
+import { evaluateLeverAt } from '../core/physics-lever.js?v=33';
+import { renderLeverLab3D } from './pbr-lab-engine.js?v=33';
 
 export function renderMode1Lever(ctx, rect, state, cam, { isDark = true, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);
