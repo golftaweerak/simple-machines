@@ -4,12 +4,12 @@
  * Pure Canvas 2D — ZERO roundRect() calls.
  */
 
-import { solveLever, sampleLeverCurve } from '../core/physics-lever.js?v=42';
-import { solvePulley, samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=42';
-import { solveInclinedPlane, solveWedge, sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=42';
-import { solveWheelAxle, solveScrewJack, sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=42';
-import { solveCompoundChain } from '../core/physics-compound.js?v=42';
-import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=42';
+import { solveLever, sampleLeverCurve } from '../core/physics-lever.js?v=43';
+import { solvePulley, samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=43';
+import { solveInclinedPlane, solveWedge, sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=43';
+import { solveWheelAxle, solveScrewJack, sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=43';
+import { solveCompoundChain } from '../core/physics-compound.js?v=43';
+import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=43';
 import { prepChartCanvas, getChartPalette } from '../../share/physics-charts-core.js?v=13';
 
 const PULLEY_SUBTYPE_TH = {
