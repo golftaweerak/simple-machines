@@ -3,36 +3,42 @@
  * Pure JS — Zero DOM imports; passes identically under both g = 9.8 and g = 10.
  */
 
-import { solveLever } from './physics-lever.js?v=44';
-import { solvePulley } from './physics-pulley.js?v=44';
-import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=44';
-import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=44';
-import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=44';
+import { solveLever } from './physics-lever.js?v=45';
+import { solvePulley } from './physics-pulley.js?v=45';
+import { solveInclinedPlane, solveWedge } from './physics-incline-wedge.js?v=45';
+import { solveWheelAxle, solveScrewJack } from './physics-wheel-screw.js?v=45';
+import { COMPOUND_PRESETS, solveCompoundChain } from './physics-compound.js?v=45';
 
 export const GLOSSARY_TERMS = {
   IMA: {
     title: 'การได้เปรียบเชิงกลอุดมคติ (IMA)',
-    body: 'อัตราส่วนระยะทางการเคลื่อนที่ของแรงพยายามต่อระยะทางของแรงต้าน IMA = sE / sW เป็นค่าทางเรขาคณิตที่ไม่คิดแรงเสียดทานและมวลตัวเครื่องกล'
+    formulaLatex: '\\mathrm{IMA} = \\frac{s_E}{s_W}',
+    body: 'อัตราส่วนระยะทางการเคลื่อนที่ของแรงพยายามต่อระยะทางของแรงต้านเป็นค่าทางเรขาคณิตที่ไม่คิดแรงเสียดทานและมวลตัวเครื่องกล'
   },
   AMA: {
     title: 'การได้เปรียบเชิงกลจริง (AMA)',
-    body: 'อัตราส่วนแรงต้านต่อแรงพยายามที่ต้องออกจริง AMA = W / E เมื่อมีแรงเสียดทานหรือน้ำหนักตัวเครื่องกลมาถ่วง ค่า AMA จะน้อยกว่า IMA เสมอ'
+    formulaLatex: '\\mathrm{AMA} = \\frac{W}{E}',
+    body: 'อัตราส่วนแรงต้านต่อแรงพยายามที่ต้องออกจริง เมื่อมีแรงเสียดทานหรือน้ำหนักตัวเครื่องกลมาถ่วง ค่า AMA จะน้อยกว่า IMA เสมอ'
   },
   Efficiency: {
     title: 'ประสิทธิภาพ (η)',
-    body: 'ร้อยละของงานที่ได้จริงเทียบกับงานที่ป้อนเข้าไป η = (Wout / Win) × 100% = (AMA / IMA) × 100% ในเครื่องกลจริงมีค่าน้อยกว่า 100% เสมอเพราะสูญเสียงานไปกับแรงเสียดทาน'
+    formulaLatex: '\\eta = \\frac{W_{\\mathrm{out}}}{W_{\\mathrm{in}}}\\times 100\\% = \\frac{\\mathrm{AMA}}{\\mathrm{IMA}}\\times 100\\%',
+    body: 'ร้อยละของงานที่ได้จริงเทียบกับงานที่ป้อนเข้าไป ในเครื่องกลจริงมีค่าน้อยกว่า 100% เสมอเพราะสูญเสียงานไปกับแรงเสียดทาน'
   },
   Torque: {
-    title: 'โมเมนต์ของแรง (M = F·d)',
+    title: 'โมเมนต์ของแรง',
+    formulaLatex: 'M = F\\cdot d,\\; \\Sigma\\tau_{\\mathrm{ccw}} = \\Sigma\\tau_{\\mathrm{cw}}',
     body: 'ผลของแรงที่ทำให้วัตถุหมุนรอบจุดหมุน คำนวณจากผลคูณของแรงกับระยะตั้งฉากจากจุดหมุนถึงแนวแรง คานสมดุลเมื่อผลรวมโมเมนต์ทวนเข็มเท่ากับโมเมนต์ตามเข็ม'
   },
   Pitch: {
     title: 'ระยะเกลียวสกรู (p)',
-    body: 'ระยะทางตามแกนสกรูที่เกลียวเคลื่อนที่ได้เมื่อหมุนแขนจับครบ 1 รอบ ยิ่งระยะเกลียว p แคบลง ค่า IMA = 2πR/p ยิ่งสูงขึ้น และเมื่อมุมเสียดทาน φs ≥ มุมลาดเกลียว λ สกรูจะล็อกตัวเองได้'
+    formulaLatex: '\\mathrm{IMA} = \\frac{2\\pi R}{p},\\; \\phi_s \\ge \\lambda',
+    body: 'ระยะทางตามแกนสกรูที่เกลียวเคลื่อนที่ได้เมื่อหมุนแขนจับครบ 1 รอบ ยิ่งระยะเกลียว p แคบลง ค่า IMA ยิ่งสูงขึ้น และเมื่อมุมเสียดทาน φs ≥ มุมลาดเกลียว λ สกรูจะล็อกตัวเองได้'
   },
   CompoundMachine: {
     title: 'เครื่องกลประกอบ (Compound Machine)',
-    body: 'การนำเครื่องกลอย่างง่ายตั้งแต่ 2 ชนิดขึ้นไปมาต่อส่งกำลังต่อเนื่องกัน ค่าการได้เปรียบเชิงกลอุดมคติรวมและประสิทธิภาพรวมจะเท่ากับผลคูณของทุกขั้น: IMAรวม = ∏ IMAi และ ηรวม = ∏ ηi'
+    formulaLatex: '\\mathrm{IMA}_{\\text{รวม}} = \\prod \\mathrm{IMA}_i,\\; \\eta_{\\text{รวม}} = \\prod \\eta_i',
+    body: 'การนำเครื่องกลอย่างง่ายตั้งแต่ 2 ชนิดขึ้นไปมาต่อส่งกำลังต่อเนื่องกัน ค่าการได้เปรียบเชิงกลอุดมคติรวมและประสิทธิภาพรวมจะเท่ากับผลคูณของทุกขั้น'
   }
 };
 

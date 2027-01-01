@@ -5,10 +5,10 @@
  * Zero-Idle-GPU on-demand rAF, High-DPR safe WebGL2 + TikZ 2D, Clean White 2x PNG Export.
  */
 
-import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=44';
-import { solvePulley } from './core/physics-pulley.js?v=44';
-import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=44';
-import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=44';
+import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=45';
+import { solvePulley } from './core/physics-pulley.js?v=45';
+import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=45';
+import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=45';
 import {
   MACHINE_TYPES,
   COMPOUND_PRESETS,
@@ -18,15 +18,15 @@ import {
   evaluateChecklistMission,
   serializeSandboxStages,
   parseSandboxStages
-} from './core/physics-compound.js?v=44';
-import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=44';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=44';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=44';
+} from './core/physics-compound.js?v=45';
+import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=45';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=45';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=45';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=13';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=13';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=13';
 import { attachSharedLabControls, initPhysicsGoldenUx, syncCameraHintTip } from '../share/physics-lab-shell.js?v=13';
-import { applyExternalThemeSync } from '../share/aurora-sidebar.js?v=13';
+import { applyExternalThemeSync, syncRangeSliderFills } from '../share/aurora-sidebar.js?v=13';
 import {
   registerLabMissions,
   recordMissionComplete,
@@ -36,15 +36,15 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=13';
-import { renderMode1Lever } from './render/mode1-lever.js?v=44';
-import { renderMode2Pulley } from './render/mode2-pulley.js?v=44';
-import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=44';
-import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=44';
-import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=44';
-import { renderModeDiagram2D } from './render/diagram-2d.js?v=44';
-import { renderMiniChart } from './render/mini-chart.js?v=44';
-import { renderLiveCharts } from './render/charts.js?v=44';
-import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=44';
+import { renderMode1Lever } from './render/mode1-lever.js?v=45';
+import { renderMode2Pulley } from './render/mode2-pulley.js?v=45';
+import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=45';
+import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=45';
+import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=45';
+import { renderModeDiagram2D } from './render/diagram-2d.js?v=45';
+import { renderMiniChart } from './render/mini-chart.js?v=45';
+import { renderLiveCharts } from './render/charts.js?v=45';
+import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=45';
 import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=13';
 
 const TIP_KEY = 'sm_tip_dismissed_v18';
@@ -234,6 +234,26 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
       }
     }
   });
+
+  // Render glossary formulaLatex in capture phase BEFORE initPhysicsGoldenUx positions popover
+  const smTermFormulaEl = document.querySelector('#smTermPopover .pl-term-popover-formula');
+  const syncSmTermFormula = (e) => {
+    if (!smTermFormulaEl) return;
+    if ((e.type === 'pointerover' || e.type === 'focusin') && document.querySelector('[data-term].is-pinned')) return;
+    const trig = e.target?.closest?.('[data-term]');
+    if (!trig) return;
+    const entry = GLOSSARY_TERMS[trig.getAttribute('data-term')];
+    if (entry?.formulaLatex) {
+      smTermFormulaEl.innerHTML = renderOfflineTexToHtml(entry.formulaLatex, false);
+      smTermFormulaEl.hidden = false;
+    } else {
+      smTermFormulaEl.textContent = '';
+      smTermFormulaEl.hidden = true;
+    }
+  };
+  document.addEventListener('pointerover', syncSmTermFormula, true);
+  document.addEventListener('focusin', syncSmTermFormula, true);
+  document.addEventListener('click', syncSmTermFormula, true);
 
   const syncAdvancedBadgesFromState = () => {
     goldenUx.syncAdvancedBadges({
@@ -689,6 +709,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
         state.sandboxStages.splice(idx, 1);
         syncSandboxSerialized(state); renderSandboxUI(); updateHudAndReadouts(); drawCurrent();
       }));
+      syncRangeSliderFills(host);
     }
 
     const cmSel = document.getElementById('selChecklistMission');
@@ -794,6 +815,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
 
     if (speedBtn) speedBtn.textContent = `${SPEEDS[state.speedIdx]}×`;
     playBtn?.classList.toggle('is-playing', state.playing);
+    syncRangeSliderFills(document);
   }
 
   const formatQuickVal = (k, v) => {
@@ -828,7 +850,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
     const m = state.activeMode;
     let html = '';
     if (m === 'lever') {
-      html = slider('fulcrumX', 'จุดหมุน xF', 0.2, 3.8, 0.1, state.fulcrumX) +
+      html = slider('fulcrumX', 'จุดหมุน x<sub>F</sub>', 0.2, 3.8, 0.1, state.fulcrumX) +
         slider('loadMassKg', 'มวล m', 5, 80, 5, state.loadMassKg);
     } else if (m === 'pulley') {
       const showCount = ['system1', 'system2', 'system3'].includes(state.pulleyType);
@@ -836,17 +858,17 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
         (showCount ? slider('strandCount', 'จำนวน n', 2, 6, 1, state.strandCount) : '');
     } else if (m === 'inclined') {
       html = slider('inclineDeg', 'มุมเอียง θ', 8, 60, 1, state.inclineDeg) +
-        slider('inclineMuS', 'μs', 0, 0.9, 0.02, state.inclineMuS) +
-        slider('inclineMuK', 'μk', 0, state.inclineMuS, 0.02, state.inclineMuK);
+        slider('inclineMuS', 'μ<sub>s</sub>', 0, 0.9, 0.02, state.inclineMuS) +
+        slider('inclineMuK', 'μ<sub>k</sub>', 0, state.inclineMuS, 0.02, state.inclineMuK);
     } else if (m === 'wedge') {
       html = slider('wedgeThicknessM', 'ฐาน t', 0.08, 0.46, 0.02, state.wedgeThicknessM) +
-        slider('wedgeMuS', 'μs', 0, 0.65, 0.02, state.wedgeMuS);
+        slider('wedgeMuS', 'μ<sub>s</sub>', 0, 0.65, 0.02, state.wedgeMuS);
     } else if (m === 'wheel') {
       html = slider('wheelRadiusM', 'รัศมี R', 0.25, 1.0, 0.05, state.wheelRadiusM) +
         slider('axleRadiusM', 'เพลา r', 0.06, Math.max(0.08, state.wheelRadiusM - 0.08), 0.02, state.axleRadiusM);
     } else if (m === 'screw') {
       html = slider('pitchMm', 'เกลียว p', 4, 50, 2, state.pitchMm) +
-        slider('screwMuS', 'μs', 0, 0.5, 0.02, state.screwMuS);
+        slider('screwMuS', 'μ<sub>s</sub>', 0, 0.5, 0.02, state.screwMuS);
     } else {
       html = slider('sandboxLoadN', 'ภาระ W', 200, 3000, 100, state.sandboxLoadN) +
         slider('sandboxDispM', 'ระยะยก', 0.1, 1.5, 0.05, state.sandboxDispM);
@@ -876,10 +898,12 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
           if (ar) { ar.max = String(Math.max(0.08, state.wheelRadiusM - 0.08).toFixed(2)); ar.value = String(state.axleRadiusM); }
           if (arv) arv.textContent = formatQuickVal('axleRadiusM', state.axleRadiusM);
         }
+        syncRangeSliderFills(quickBar);
         updateHudAndReadouts();
         drawCurrent();
       });
     });
+    syncRangeSliderFills(quickBar);
   }
 
   function updateHudAndReadouts() {
@@ -1444,6 +1468,7 @@ export function initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode }) {
   setMechBarVisible(state.layers.showMechBar);
   updateHudAndReadouts();
   drawCurrent();
+  sharedShell.notifyReady(getActiveParamSubview(state));
   document.fonts?.ready?.then(() => drawCurrent()).catch(() => {});
   window.addEventListener('gg-fonts-ready', () => drawCurrent(), { once: true });
 }

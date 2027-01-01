@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer
 } from '../../share/realworld/physics-lab-core.js?v=13';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=44';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=45';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -792,26 +792,33 @@ function getWheelScrewScene(renderer) {
   const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.5), darkSteel);
   basePlate.position.set(0, -1.29, 0);
   const standF = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.20, 0.14), darkSteel);
-  standF.position.set(0, -0.18, 0.48);
-  const standB = standF.clone(); standB.position.z = -0.48;
-  // Steel through-axle shaft spanning z in [-0.55, +0.55] + bearing collars into both stands
-  const axleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.10, 18), alumMat);
+  standF.position.set(0, -0.18, 0.54);
+  const standB = standF.clone(); standB.position.z = -0.54;
+  // Steel through-axle shaft spanning z in [-0.61, +0.61] + bearing collars into both stands
+  const axleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.22, 18), alumMat);
   axleShaft.rotation.x = Math.PI / 2;
   axleShaft.position.set(0, 0.78, 0);
   const collarGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 18);
   const collarF = new THREE.Mesh(collarGeo, darkSteel);
-  collarF.rotation.x = Math.PI / 2; collarF.position.set(0, 0.78, 0.48);
-  const collarB = collarF.clone(); collarB.position.z = -0.48;
+  collarF.rotation.x = Math.PI / 2; collarF.position.set(0, 0.78, 0.54);
+  const collarB = collarF.clone(); collarB.position.z = -0.54;
   const rotor = new THREE.Group(); rotor.position.set(0, 0.78, 0);
   const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 14, 42), wheelMat);
+  outerRim.position.z = 0.22;
+  const eGroove = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.020, 10, 42), ropeMat);
+  eGroove.position.z = 0.22;
   const spokes = new THREE.Group();
+  spokes.position.z = 0.22;
   for (let i = 0; i < 4; i += 1) {
     const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.88, 10), alumMat);
     sp.rotation.z = (i * Math.PI) / 4; spokes.add(sp);
   }
-  const axleDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 26), brassMat);
+  const axleDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.34, 26), brassMat);
   axleDrum.rotation.x = Math.PI / 2;
-  rotor.add(outerRim, spokes, axleDrum);
+  axleDrum.position.z = -0.18;
+  const wGroove = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.020, 10, 28), ropeMat);
+  wGroove.position.z = -0.18;
+  rotor.add(outerRim, eGroove, spokes, axleDrum, wGroove);
   const wRope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), ropeMat);
   const eRope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), ropeMat);
   const wMass = createBrassMassStack(brassMat); wMass.scale.setScalar(1.45);
@@ -838,7 +845,7 @@ function getWheelScrewScene(renderer) {
   screwGroup.visible = false;
   scene.add(screwGroup);
 
-  scenes.wheelScrew = { scene, camera, bench, wheelGroup, rotor, outerRim, spokes, axleDrum, wRope, eRope, wMass, eGrip, screwGroup, screwObj, capGroup, crankBar, crankKnob };
+  scenes.wheelScrew = { scene, camera, bench, wheelGroup, rotor, outerRim, eGroove, spokes, axleDrum, wGroove, wRope, eRope, wMass, eGrip, screwGroup, screwObj, capGroup, crankBar, crankKnob };
   return scenes.wheelScrew;
 }
 
@@ -859,27 +866,29 @@ export function renderWheelScrewLab3D(ctx, rect, evalData, state, cam, isDark = 
     const R = clamp(sol.wheelRadiusM * 1.45, 0.52, 1.32);
     const r = clamp(sol.axleRadiusM * 1.45, 0.16, R * 0.65);
     s.outerRim.scale.setScalar(R / 0.95);
+    s.eGroove.scale.setScalar(R / 0.95);
     s.spokes.scale.setScalar(R / 0.95);
     s.axleDrum.scale.set(r / 0.28, 1, r / 0.28);
+    s.wGroove.scale.set(r / 0.28, r / 0.28, 1);
     s.rotor.rotation.z = -evalData.angleRad;
     const cy = 0.78;
-    const massY = -0.82 + evalData.progress * 0.72;
-    const effY = 0.22 - evalData.progress * 0.72;
-    placeCylinderBetween(s.wRope, { x: -r, y: cy }, { x: -r, y: massY + 0.30 }, -0.14);
-    placeCylinderBetween(s.eRope, { x: R, y: cy }, { x: R, y: effY }, 0.0);
-    s.wMass.position.set(-r, massY - 0.12, -0.14);
-    s.eGrip.position.set(R, effY, 0.0);
+    const massBottomY = -1.02 + evalData.progress * 0.72;
+    const effY = 0.28 - evalData.progress * 0.72;
+    placeCylinderBetween(s.wRope, { x: -r, y: cy }, { x: -r, y: massBottomY + 0.295 }, -0.18);
+    placeCylinderBetween(s.eRope, { x: R, y: cy }, { x: R, y: effY }, 0.22);
+    s.wMass.position.set(-r, massBottomY, -0.18);
+    s.eGrip.position.set(R, effY, 0.22);
 
     positionOrbitCamera(s.camera, [0, 0.20, 0], cam, 6.2, rect, 1.55);
     const comp = compositeRetinaWebGL(ctx, renderer, s.scene, s.camera, rect);
     if (comp && comp.rendered === false) return { rendered: false, vectors: [], fbdLabels: [], anchors: {} };
     if (layers.showForceVec !== false) {
-      const eVec = projectVec3D(s.camera, rect, [R, effY, 0.0], [0, -1, 0], 0.75, { kind: 'f', originDot: true, lineWidth: 2.3 });
+      const eVec = projectVec3D(s.camera, rect, [R, effY, 0.22], [0, -1, 0], 0.75, { kind: 'f', originDot: true, lineWidth: 2.3 });
       if (eVec) { vectors.push(eVec); fbdLabels.push({ text: 'E', sx: eVec.sx1 + 14, sy: eVec.sy1, kind: 'f' }); }
     }
     if (state.showFBD) {
-      const wVec = projectVec3D(s.camera, rect, [-r, massY - 0.08, -0.14], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.1 });
-      const tVec = projectVec3D(s.camera, rect, [-r, cy - 0.14, -0.14], [0, 1, 0], 0.56, { kind: 'n', originDot: true, lineWidth: 1.9 });
+      const wVec = projectVec3D(s.camera, rect, [-r, massBottomY + 0.12, -0.18], [0, -1, 0], 0.80, { kind: 'mg', originDot: true, lineWidth: 2.1 });
+      const tVec = projectVec3D(s.camera, rect, [-r, cy - 0.14, -0.18], [0, 1, 0], 0.56, { kind: 'n', originDot: true, lineWidth: 1.9 });
       if (wVec) { vectors.push(wVec); fbdLabels.push({ text: 'W', sx: wVec.sx1 - 14, sy: wVec.sy1, kind: 'mg' }); }
       if (tVec) { vectors.push(tVec); fbdLabels.push({ text: 'T', sx: tVec.sx1 - 14, sy: tVec.sy1, kind: 'n' }); }
     }
@@ -933,11 +942,12 @@ function getSandboxScene(renderer) {
   const ropeMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.45, metalness: 0.30 });
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.62, roughness: 0.28 });
   const discMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.2 });
+  const gripMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.30, metalness: 0.15 });
 
   const dynGroup = new THREE.Group();
   scene.add(dynGroup);
 
-  scenes.sandbox = { scene, camera, bench, dynGroup, alumMat, darkSteel, brassMat, woodMat, ropeMat, wheelMat, discMat };
+  scenes.sandbox = { scene, camera, bench, dynGroup, alumMat, darkSteel, brassMat, woodMat, ropeMat, wheelMat, discMat, gripMat };
   return scenes.sandbox;
 }
 
@@ -1006,7 +1016,7 @@ export function renderSandboxLab3D(ctx, rect, layout, chainRes, state, cam, isDa
         const [ex1, ey1] = toW(st.inAnchor.x, st.inAnchor.y);
         const eRope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 8), s.ropeMat);
         placeCylinderBetween(eRope, { x: ex0, y: ey0 }, { x: ex1, y: ey1 }, 0);
-        const eGrip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 }));
+        const eGrip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), s.gripMat);
         eGrip.position.set(ex1, ey1, 0);
         s.dynGroup.add(eRope, eGrip);
       }

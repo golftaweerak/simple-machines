@@ -4,12 +4,12 @@
  * Pure Canvas 2D — ZERO roundRect() calls.
  */
 
-import { solveLever, sampleLeverCurve } from '../core/physics-lever.js?v=44';
-import { solvePulley, samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=44';
-import { solveInclinedPlane, solveWedge, sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=44';
-import { solveWheelAxle, solveScrewJack, sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=44';
-import { solveCompoundChain } from '../core/physics-compound.js?v=44';
-import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=44';
+import { solveLever, sampleLeverCurve } from '../core/physics-lever.js?v=45';
+import { solvePulley, samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=45';
+import { solveInclinedPlane, solveWedge, sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=45';
+import { solveWheelAxle, solveScrewJack, sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=45';
+import { solveCompoundChain } from '../core/physics-compound.js?v=45';
+import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=45';
 import { prepChartCanvas, getChartPalette } from '../../share/physics-charts-core.js?v=13';
 
 const PULLEY_SUBTYPE_TH = {
@@ -173,11 +173,7 @@ function renderMiniCurve(ctx, w, h, state, isDark) {
   ctx.stroke();
 
   const drawTitle = (t) => {
-    ctx.fillStyle = c.muted;
-    ctx.font = '600 9.5px Sarabun, Kanit, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(t, 8, 4);
+    drawSmMathTokens(ctx, tokenizeCanvasMath(t), 8, 9.5, c.muted, 9.5, '600', 'Sarabun, Kanit, sans-serif', 'left', null);
   };
 
   const mode = state.activeMode || 'lever';

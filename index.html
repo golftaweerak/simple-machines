@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th" class="dark" data-color-mode="dark" data-sim-category="physics">
+<html lang="th" class="dark" data-color-mode="dark" data-sim-category="physics" data-disable-night-vision="true">
 
 <head>
   <meta charset="utf-8">
@@ -8,11 +8,16 @@
   <meta name="theme-color" content="#060b19">
   <meta name="description" content="ห้องปฏิบัติการจำลองเครื่องกลอย่างง่าย ครบทั้ง 6 ชนิด คาน รอก พื้นเอียง ล้อและเพลา ลิ่ม สกรูแม่แรง และ Sandbox เครื่องกลประกอบ พร้อม Diagram และ FBD">
   <title>เครื่องกลอย่างง่าย — Simple Machines Lab</title>
+  <script>
+    if (/[?&]embed=1(?:&|$)/.test(window.location.search)) {
+      document.documentElement.classList.add('gg-embed-mode', 'pl-embed-mode');
+    }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./share/aurora-shell.css?v=13">
   <link rel="stylesheet" href="./share/physics-lab-shell.css?v=13">
-  <link rel="stylesheet" href="styles/main.css?v=44">
+  <link rel="stylesheet" href="styles/main.css?v=45">
 </head>
 
 <body class="pl-stage-view">
@@ -585,33 +590,50 @@
       </div>
       <div class="pl-chart-grid">
         <article class="pl-chart-card pl-chart-card-wide">
-          <h2>กราฟแท่งเปรียบเทียบงาน (<span data-latex="W_{\mathrm{in}}">Win</span> • <span data-latex="W_{\mathrm{out}}">Wout</span> • <span data-latex="W_{\mathrm{loss}}">Wloss</span>)</h2>
-          <div class="chart-formula" data-latex="W_{\mathrm{in}} = W_{\mathrm{out}} + W_{\mathrm{loss}},\quad \eta = \frac{W_{\mathrm{out}}}{W_{\mathrm{in}}}\times 100\%">Win = Wout + Wloss, η = (Wout / Win)×100%</div>
-          <p>เส้นประอ้างอิงงานที่ป้อน 100% พร้อมค่าการได้เปรียบเชิงกล <span data-latex="\mathrm{IMA}">IMA</span> และ <span data-latex="\mathrm{AMA}">AMA</span></p>
+          <h2>กราฟแท่งเปรียบเทียบงาน (<span data-latex="W_{\mathrm{in}}">W<sub>in</sub></span> • <span data-latex="W_{\mathrm{out}}">W<sub>out</sub></span> • <span data-latex="W_{\mathrm{loss}}">W<sub>loss</sub></span>)</h2>
+          <div class="chart-formula" data-latex="W_{\mathrm{in}} = W_{\mathrm{out}} + W_{\mathrm{loss}},\quad \eta = \frac{W_{\mathrm{out}}}{W_{\mathrm{in}}}\times 100\%">W<sub>in</sub> = W<sub>out</sub> + W<sub>loss</sub>, η = (W<sub>out</sub> / W<sub>in</sub>)×100%</div>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>งานที่ป้อน W<sub>in</sub></span>
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw"></i>งานที่ได้ W<sub>out</sub></span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>งานสูญเสีย W<sub>loss</sub></span>
+            <span class="pl-leg-item" data-leg="indigo"><i class="pl-sw is-dash"></i>อ้างอิง 100%</span>
+          </div>
           <canvas id="smChartWorkBalance" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
-          <h2>แรงพยายาม <span data-latex="E">E</span> เทียบกับตำแหน่งจุดหมุน <span data-latex="x_F">xF</span></h2>
-          <div class="chart-formula" data-latex="\Sigma\tau_{\mathrm{ccw}} = \Sigma\tau_{\mathrm{cw}}">Στccw = Στcw</div>
-          <p>จุดสีฟ้าแสดงตำแหน่งจุดหมุนปัจจุบันบนคาน</p>
+          <h2>แรงพยายาม <span data-latex="E">E</span> เทียบกับตำแหน่งจุดหมุน <span data-latex="x_F">x<sub>F</sub></span></h2>
+          <div class="chart-formula" data-latex="\Sigma\tau_{\mathrm{ccw}} = \Sigma\tau_{\mathrm{cw}}">Στ<sub>ccw</sub> = Στ<sub>cw</sub></div>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>แรงพยายาม E(x<sub>F</sub>)</span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw is-dash"></i>จุดหมุนปัจจุบัน</span>
+          </div>
           <canvas id="smChartLever" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>เปรียบเทียบ <span data-latex="\mathrm{IMA}">IMA</span> กับประสิทธิภาพ <span data-latex="\eta">η</span> ของระบบรอก</h2>
           <div class="chart-formula" data-latex="s_E = \mathrm{IMA}\cdot s_W,\quad \eta = \frac{W}{\mathrm{IMA}\cdot E}\times 100\%">s<sub>E</sub> = IMA·s<sub>W</sub>, η = (W / (IMA·E)) × 100%</div>
-          <p>แสดงผลของมวลตัวรอกเคลื่อนที่และความฝืดเพลาต่อรอก 1–4 เส้น</p>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw"></i>ประสิทธิภาพ η (%) ของรอก 1–4 เส้น</span>
+          </div>
           <canvas id="smChartPulley" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>ประสิทธิภาพ <span data-latex="\eta">η</span> ของพื้นเอียง / ลิ่มตามมุมเอียง</h2>
           <div class="chart-formula" data-latex="\eta_{\mathrm{incline}} = \frac{\sin\theta}{\sin\theta + \mu_k\cos\theta}\;(\beta = 0^\circ)">η = sinθ / (sinθ + μ<sub>k</sub> cosθ) (กรณีดึงขนานพื้นเอียง β = 0°)</div>
-          <p>ปรับสลับระหว่างมุมมองพื้นเอียงและลิ่มผ่าแยกวัตถุ</p>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="cyan"><i class="pl-sw"></i>ประสิทธิภาพ η(%) ตามมุม</span>
+            <span class="pl-leg-item" data-leg="orange"><i class="pl-sw"></i>มุมปัจจุบัน</span>
+          </div>
           <canvas id="smChartInclineWedge" class="pl-chart-canvas"></canvas>
         </article>
         <article class="pl-chart-card">
           <h2>ขีดล็อกตัวเองของสกรูแม่แรง (<span data-latex="\eta">η</span> เทียบกับ <span data-latex="\mu">μ</span>)</h2>
-          <div class="chart-formula" data-latex="\eta = \frac{\tan\lambda}{\tan(\lambda + \phi_k)},\quad \phi_s \ge \lambda \implies \eta < 50\%">η = tanλ / tan(λ + φk)</div>
-          <p>เส้นประเขียวคือระดับ <span data-latex="\eta = 50\%">η = 50%</span> • เส้นประแดงคือจุด <span data-latex="\mu = \tan\lambda">μ = tanλ</span> ที่เริ่มล็อกตัวเองไม่ไหลรูด</p>
+          <div class="chart-formula" data-latex="\eta = \frac{\tan\lambda}{\tan(\lambda + \phi_k)},\quad \phi_s \ge \lambda \implies \eta < 50\%">η = tanλ / tan(λ + φ<sub>k</sub>)</div>
+          <div class="pl-chart-legend">
+            <span class="pl-leg-item" data-leg="violet"><i class="pl-sw"></i>ประสิทธิภาพ η(μ)</span>
+            <span class="pl-leg-item" data-leg="emerald"><i class="pl-sw is-dash"></i>η = 50%</span>
+            <span class="pl-leg-item" data-leg="rose"><i class="pl-sw is-dash"></i>จุดเริ่มล็อก μ = tanλ</span>
+          </div>
           <canvas id="smChartScrewLock" class="pl-chart-canvas"></canvas>
         </article>
       </div>
@@ -671,7 +693,7 @@
 
   <script type="module">
     import { initAuroraSidebar, toggleColorMode } from './share/aurora-sidebar.js?v=13';
-    import { initSimpleMachinesApp } from './js/app.js?v=44';
+    import { initSimpleMachinesApp } from './js/app.js?v=45';
     initSimpleMachinesApp({ initAuroraSidebar, toggleColorMode });
   </script>
   <div class="pl-term-popover" id="smTermPopover" role="dialog" aria-modal="false" hidden>
@@ -679,6 +701,7 @@
       <h4 class="pl-term-popover-title">คำศัพท์</h4>
       <button type="button" class="pl-term-popover-close" aria-label="ปิดคำอธิบาย">&times;</button>
     </div>
+    <div class="pl-term-popover-formula" hidden></div>
     <p class="pl-term-popover-body"></p>
   </div>
   <button type="button" class="pl-touch-orbit-pill" id="smTouchOrbitBtn" aria-pressed="false">แตะเพื่อหมุนมุมกล้อง</button>

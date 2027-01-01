@@ -3,11 +3,12 @@
  * Pure Canvas 2D — ZERO roundRect() calls.
  */
 
-import { sampleLeverCurve, solveLever } from '../core/physics-lever.js?v=44';
-import { samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=44';
-import { sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=44';
-import { sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=44';
-import { renderWorkBarsOnCanvas } from './mini-chart.js?v=44';
+import { sampleLeverCurve, solveLever } from '../core/physics-lever.js?v=45';
+import { samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=45';
+import { sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=45';
+import { sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=45';
+import { renderWorkBarsOnCanvas } from './mini-chart.js?v=45';
+import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=45';
 import { prepChartCanvas, getChartPalette, drawChartFrame, drawSeriesCurve } from '../../share/physics-charts-core.js?v=13';
 
 export function renderLiveCharts(state = {}, isDark = true) {
@@ -26,8 +27,9 @@ export function renderLiveCharts(state = {}, isDark = true) {
     const maxE = Math.max(100, ...s.points.map((pt) => pt.effortN)) * 1.14;
     const frame = drawChartFrame(p2.ctx, p2.w, p2.h, {
       xMin: 0, xMax: 4.0, yMin: 0, yMax: maxE,
-      xLabel: 'ตำแหน่งจุดหมุน xF (m)', yLabel: 'E (N)', pal
+      xLabel: '', yLabel: 'E (N)', pal
     });
+    drawSmMathTokens(p2.ctx, tokenizeCanvasMath('ตำแหน่งจุดหมุน xF (m)'), frame.pad.l + frame.pw, p2.h - 8, pal.muted, 10, '600', 'Sarabun, Kanit, sans-serif', 'right', null);
     const pts = s.points.map((pt) => ({ x: pt.x, y: pt.effortN }));
     drawSeriesCurve(p2.ctx, frame, pts, {
       color: pal.f,
