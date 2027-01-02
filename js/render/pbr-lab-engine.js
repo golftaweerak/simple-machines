@@ -33,7 +33,7 @@ import {
   disposeThreeScene,
   registerPhysicsSceneDisposer
 } from '../../share/realworld/physics-lab-core.js?v=13';
-import { computeLeverRig3D } from '../core/physics-lever.js?v=47';
+import { computeLeverRig3D } from '../core/physics-lever.js?v=48';
 
 const DEG2RAD = Math.PI / 180;
 
