@@ -5,10 +5,10 @@
  * Zero-Idle-GPU on-demand rAF, High-DPR safe WebGL2 + TikZ 2D, Clean White 2x PNG Export.
  */
 
-import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=48';
-import { solvePulley } from './core/physics-pulley.js?v=48';
-import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=48';
-import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=48';
+import { LEVER_CLASS_PRESETS, solveLever } from './core/physics-lever.js?v=49';
+import { solvePulley } from './core/physics-pulley.js?v=49';
+import { solveInclinedPlane, solveWedge } from './core/physics-incline-wedge.js?v=49';
+import { solveWheelAxle, solveScrewJack } from './core/physics-wheel-screw.js?v=49';
 import {
   MACHINE_TYPES,
   COMPOUND_PRESETS,
@@ -18,10 +18,10 @@ import {
   evaluateChecklistMission,
   serializeSandboxStages,
   parseSandboxStages
-} from './core/physics-compound.js?v=48';
-import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=48';
-import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=48';
-import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=48';
+} from './core/physics-compound.js?v=49';
+import { QUICK_SCENARIOS, SM_BRIDGE_SCHEMA, getActiveParamSubview, computeDynamicMechanismSummary } from './core/scenarios.js?v=49';
+import { LAB_MISSIONS, GLOSSARY_TERMS, canUnlockMissionSolve, evaluateMission } from './core/missions.js?v=49';
+import { renderOfflineStaticMath, renderOfflineMixedHtml, renderOfflineTexToHtml } from './core/math-render.js?v=49';
 import { drawStaticBackdrop, getDefaultPhysicsLayers } from '../share/realworld/physics-lab-core.js?v=13';
 import { G_DEFAULT } from '../share/realworld/physics-solvers.js?v=13';
 import { parseSimBridgeParams } from '../share/sim-bridge.js?v=13';
@@ -36,15 +36,15 @@ import {
   recordSimInteract,
   bindSimInteractListeners
 } from '../share/sim-gamification.js?v=13';
-import { renderMode1Lever } from './render/mode1-lever.js?v=48';
-import { renderMode2Pulley } from './render/mode2-pulley.js?v=48';
-import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=48';
-import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=48';
-import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=48';
-import { renderModeDiagram2D } from './render/diagram-2d.js?v=48';
-import { renderMiniChart } from './render/mini-chart.js?v=48';
-import { renderLiveCharts } from './render/charts.js?v=48';
-import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=48';
+import { renderMode1Lever } from './render/mode1-lever.js?v=49';
+import { renderMode2Pulley } from './render/mode2-pulley.js?v=49';
+import { renderMode3InclineWedge } from './render/mode3-incline-wedge.js?v=49';
+import { renderMode4WheelScrew } from './render/mode4-wheel-screw.js?v=49';
+import { renderMode5Sandbox } from './render/mode5-sandbox.js?v=49';
+import { renderModeDiagram2D } from './render/diagram-2d.js?v=49';
+import { renderMiniChart } from './render/mini-chart.js?v=49';
+import { renderLiveCharts } from './render/charts.js?v=49';
+import { disposeSimpleMachinesLab3D } from './render/pbr-lab-engine.js?v=49';
 import { resetCanvasOverlayRects, drawCleanLabel, getCleanLabelColors } from '../share/canvas-labels.js?v=13';
 
 const TIP_KEY = 'sm_tip_dismissed_v18';

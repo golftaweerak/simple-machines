@@ -5,9 +5,9 @@
 
 import { drawCleanLabel, flushCleanLabels, getCleanLabelColors } from '../../share/canvas-labels.js?v=13';
 import { getTikzPalette, drawProjectedVectorSet } from '../../share/realworld/tikz-diagram-core.js?v=13';
-import { makeCanvasMathOpts } from '../core/math-render.js?v=48';
-import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=48';
-import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=48';
+import { makeCanvasMathOpts } from '../core/math-render.js?v=49';
+import { evaluateInclineAt, evaluateWedgeAt } from '../core/physics-incline-wedge.js?v=49';
+import { renderInclineWedgeLab3D } from './pbr-lab-engine.js?v=49';
 
 export function renderMode3InclineWedge(ctx, rect, state, cam, { isDark = true, compact = false } = {}) {
   const pal = getCleanLabelColors(isDark);
