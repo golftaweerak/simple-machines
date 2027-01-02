@@ -3,12 +3,12 @@
  * Pure Canvas 2D — ZERO roundRect() calls.
  */
 
-import { sampleLeverCurve, solveLever } from '../core/physics-lever.js?v=45';
-import { samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=45';
-import { sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=45';
-import { sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=45';
-import { renderWorkBarsOnCanvas } from './mini-chart.js?v=45';
-import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=45';
+import { sampleLeverCurve, solveLever } from '../core/physics-lever.js?v=46';
+import { samplePulleyEfficiencyCurve } from '../core/physics-pulley.js?v=46';
+import { sampleInclineWedgeCurve } from '../core/physics-incline-wedge.js?v=46';
+import { sampleWheelScrewCurve } from '../core/physics-wheel-screw.js?v=46';
+import { renderWorkBarsOnCanvas } from './mini-chart.js?v=46';
+import { tokenizeCanvasMath, drawSmMathTokens } from '../core/math-render.js?v=46';
 import { prepChartCanvas, getChartPalette, drawChartFrame, drawSeriesCurve } from '../../share/physics-charts-core.js?v=13';
 
 export function renderLiveCharts(state = {}, isDark = true) {
